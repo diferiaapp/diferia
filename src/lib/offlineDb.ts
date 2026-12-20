@@ -1,0 +1,333 @@
+import type {
+  FairCatalog,
+  Language,
+  RaffleTicket,
+  StandLead,
+  SyncQueueItem,
+  VisitorNote,
+  VisitorProfile,
+} from '../types';
+import { FISS_2027_SEED } from '../data/seedData';
+import { isSupabaseConfigured, supabase } from './supabase';
+
+const VISITOR_UUID_KEY = 'diferia_visitor_uuid';
+const VISITOR_PROFILE_KEY = 'diferia_visitor_profile';
+const CATALOG_CACHE_KEY = 'diferia_catalog_cache_v1';
+const DB_NAME = 'diferia_offline_db';
+const DB_VERSION = 1;
+
+function generateUuid(): string {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+export function getOrCreateVisitorUuid(): string {
+  const params = new URLSearchParams(window.location.search);
+  const recoveryUuid = params.get('rec');
+  if (recoveryUuid && recoveryUuid.length >= 16) {
+    localStorage.setItem(VISITOR_UUID_KEY, recoveryUuid);
+    return recoveryUuid;
+  }
+
+  let existing = localStorage.getItem(VISITOR_UUID_KEY);
+  if (!existing) {
+    existing = generateUuid();
+    localStorage.setItem(VISITOR_UUID_KEY, existing);
+  }
+  return existing;
+}
+
+export function getVisitorProfile(): VisitorProfile {
+  const uuid = getOrCreateVisitorUuid();
+  const raw = localStorage.getItem(VISITOR_PROFILE_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as VisitorProfile;
+      return { ...parsed, visitor_uuid: uuid };
+    } catch {
+      // ignore malformed cache
+    }
+  }
+  return {
+    visitor_uuid: uuid,
+    full_name: '',
+    whatsapp: '',
+    company: '',
+    preferred_lang: 'es',
+  };
+}
+
+export function saveVisitorProfile(profile: VisitorProfile): void {
+  localStorage.setItem(VISITOR_PROFILE_KEY, JSON.stringify(profile));
+}
+
+export function setVisitorPreferredLang(lang: Language): void {
+  const profile = getVisitorProfile();
+  saveVisitorProfile({ ...profile, preferred_lang: lang });
+}
+
+function openIdb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('sync_queue')) {
+        db.createObjectStore('sync_queue', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('leads')) {
+        db.createObjectStore('leads', { keyPath: 'client_event_id' });
+      }
+      if (!db.objectStoreNames.contains('tickets')) {
+        db.createObjectStore('tickets', { keyPath: 'client_event_id' });
+      }
+      if (!db.objectStoreNames.contains('notes')) {
+        db.createObjectStore('notes', { keyPath: 'client_event_id' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function idbPut<T>(storeName: string, value: T): Promise<void> {
+  const db = await openIdb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).put(value);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbGetAll<T>(storeName: string): Promise<T[]> {
+  const db = await openIdb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = () => resolve((req.result as T[]) || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbDelete(storeName: string, key: string): Promise<void> {
+  const db = await openIdb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getCachedCatalog(): FairCatalog {
+  const raw = localStorage.getItem(CATALOG_CACHE_KEY);
+  if (raw) {
+    try {
+      return JSON.parse(raw) as FairCatalog;
+    } catch {
+      // fallback to seed
+    }
+  }
+  localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(FISS_2027_SEED));
+  return FISS_2027_SEED;
+}
+
+export async function refreshCatalogFromSupabase(): Promise<FairCatalog> {
+  const local = getCachedCatalog();
+  if (!isSupabaseConfigured || !supabase || !navigator.onLine) {
+    return local;
+  }
+
+  try {
+    const [fairsRes, plansRes, venuesRes, standsRes, eventsRes, rafflesRes] = await Promise.all([
+      supabase.from('fairs').select('*').eq('is_active', true).limit(1).maybeSingle(),
+      supabase.from('plans').select('*').order('sort_order'),
+      supabase.from('venues').select('*').order('sort_order'),
+      supabase.from('stands').select('*').eq('is_active', true),
+      supabase.from('events').select('*').order('starts_at'),
+      supabase.from('raffles').select('*').eq('is_active', true),
+    ]);
+
+    if (fairsRes.data) {
+      const plansById = new Map((plansRes.data || []).map((p) => [p.id, p]));
+      const updated: FairCatalog = {
+        fair: fairsRes.data,
+        plans: plansRes.data?.length ? plansRes.data : local.plans,
+        venues: venuesRes.data?.length ? venuesRes.data : local.venues,
+        stands: (standsRes.data || []).map((s) => ({
+          ...s,
+          plan_slug: plansById.get(s.plan_id)?.slug || 'bronce',
+        })),
+        events: eventsRes.data || local.events,
+        raffles: rafflesRes.data || local.raffles,
+        cachedAt: new Date().toISOString(),
+      };
+      localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(updated));
+      return updated;
+    }
+  } catch {
+    // Keep offline cache silently when network degrades
+  }
+  return local;
+}
+
+export async function queueLead(lead: StandLead): Promise<void> {
+  await idbPut('leads', lead);
+  await idbPut<SyncQueueItem>('sync_queue', {
+    id: lead.client_event_id,
+    type: 'lead',
+    payload: lead,
+    createdAt: lead.created_at,
+  });
+  void flushSyncQueue();
+}
+
+export async function queueRaffleTicket(ticket: RaffleTicket): Promise<void> {
+  await idbPut('tickets', ticket);
+  await idbPut<SyncQueueItem>('sync_queue', {
+    id: ticket.client_event_id,
+    type: 'ticket',
+    payload: ticket,
+    createdAt: ticket.created_at,
+  });
+  void flushSyncQueue();
+}
+
+export async function queueVisitorNote(note: VisitorNote): Promise<void> {
+  await idbPut('notes', note);
+  await idbPut<SyncQueueItem>('sync_queue', {
+    id: note.client_event_id,
+    type: 'note',
+    payload: note,
+    createdAt: note.created_at,
+  });
+  void flushSyncQueue();
+}
+
+export async function queueStandScan(fairId: string, standId: string): Promise<void> {
+  const visitorUuid = getOrCreateVisitorUuid();
+  const id = `scan_${standId}_${visitorUuid}_${Math.floor(Date.now() / 60000)}`;
+  await idbPut<SyncQueueItem>('sync_queue', {
+    id,
+    type: 'scan',
+    payload: {
+      client_event_id: id,
+      fair_id: fairId,
+      stand_id: standId,
+      visitor_uuid: visitorUuid,
+      scanned_at: new Date().toISOString(),
+    },
+    createdAt: new Date().toISOString(),
+  });
+  void flushSyncQueue();
+}
+
+export async function getLocalJourney(): Promise<{
+  leads: StandLead[];
+  tickets: RaffleTicket[];
+  notes: VisitorNote[];
+  pendingCount: number;
+}> {
+  const [leads, tickets, notes, queue] = await Promise.all([
+    idbGetAll<StandLead>('leads'),
+    idbGetAll<RaffleTicket>('tickets'),
+    idbGetAll<VisitorNote>('notes'),
+    idbGetAll<SyncQueueItem>('sync_queue'),
+  ]);
+  return {
+    leads: leads.sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    tickets: tickets.sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    notes: notes.sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    pendingCount: queue.length,
+  };
+}
+
+export async function flushSyncQueue(): Promise<number> {
+  if (!navigator.onLine || !isSupabaseConfigured || !supabase) {
+    return 0;
+  }
+
+  const queue = await idbGetAll<SyncQueueItem>('sync_queue');
+  let synced = 0;
+
+  for (const item of queue) {
+    try {
+      if (item.type === 'lead') {
+        const { stand_name: _sn, synced: _sy, ...dbLead } = item.payload;
+        const { error } = await supabase.from('stand_leads').upsert(dbLead, { onConflict: 'client_event_id' });
+        if (!error) {
+          await idbPut('leads', { ...item.payload, synced: true });
+          await idbDelete('sync_queue', item.id);
+          synced++;
+        }
+      } else if (item.type === 'ticket') {
+        const { raffle_title: _rt, synced: _sy, ...dbTicket } = item.payload;
+        const { error } = await supabase.from('raffle_tickets').upsert(dbTicket, { onConflict: 'client_event_id' });
+        if (!error) {
+          await idbPut('tickets', { ...item.payload, synced: true });
+          await idbDelete('sync_queue', item.id);
+          synced++;
+        }
+      } else if (item.type === 'note') {
+        const { stand_name: _sn, synced: _sy, photo_data_url, ...rest } = item.payload;
+        const { error } = await supabase.from('visitor_notes').upsert(
+          { ...rest, photo_url: photo_data_url || null },
+          { onConflict: 'client_event_id' }
+        );
+        if (!error) {
+          await idbPut('notes', { ...item.payload, synced: true });
+          await idbDelete('sync_queue', item.id);
+          synced++;
+        }
+      } else if (item.type === 'scan') {
+        const { error } = await supabase.from('stand_scans').upsert(item.payload, { onConflict: 'client_event_id' });
+        if (!error) {
+          await idbDelete('sync_queue', item.id);
+          synced++;
+        }
+      }
+    } catch {
+      // Stop on network drop and retry on next online event
+      break;
+    }
+  }
+
+  return synced;
+}
+
+/**
+ * Client-side image compression (< 400 KB) using HTML5 Canvas
+ */
+export async function compressImageToDataUrl(file: File, maxBytes = 380 * 1024): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const maxDim = 1024;
+  let width = bitmap.width;
+  let height = bitmap.height;
+
+  if (width > maxDim || height > maxDim) {
+    const ratio = Math.min(maxDim / width, maxDim / height);
+    width = Math.round(width * ratio);
+    height = Math.round(height * ratio);
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable');
+  ctx.drawImage(bitmap, 0, 0, width, height);
+
+  let quality = 0.8;
+  let dataUrl = canvas.toDataURL('image/jpeg', quality);
+  while (dataUrl.length * 0.75 > maxBytes && quality > 0.35) {
+    quality -= 0.15;
+    dataUrl = canvas.toDataURL('image/jpeg', quality);
+  }
+  return dataUrl;
+}

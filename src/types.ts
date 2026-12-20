@@ -1,0 +1,178 @@
+export type Language = 'es' | 'en' | 'fr';
+
+export type I18nMap = Partial<Record<Language, string>>;
+
+export type PlanSlug = 'bronce' | 'silver' | 'gold';
+
+export interface Plan {
+  id: string;
+  slug: PlanSlug;
+  name: string;
+  description_i18n: I18nMap;
+  max_pdfs: number;
+  max_pdf_mb: number;
+  allow_raffles: boolean;
+  allow_lead_export: boolean;
+  allow_di_guiski: boolean;
+  featured_placement: boolean;
+}
+
+export interface Fair {
+  id: string;
+  code: string;
+  slug: string;
+  name: string;
+  name_i18n: I18nMap;
+  summary: string;
+  summary_i18n: I18nMap;
+  active_year: number;
+  start_date: string;
+  end_date: string;
+  status: 'celebrada' | 'activa' | 'futura';
+  location_state: string;
+  location_municipality: string;
+  organizer_name: string;
+  theme_primary: string;
+  theme_secondary: string;
+  theme_base: string;
+  di_guiski_url: string;
+  travelfest_url: string;
+  emergency_url?: string;
+}
+
+export interface Venue {
+  id: string;
+  fair_id: string;
+  code: string;
+  name: string;
+  name_i18n: I18nMap;
+  summary: string;
+  summary_i18n: I18nMap;
+  address: string;
+  sort_order: number;
+}
+
+export interface Stand {
+  id: string;
+  fair_id: string;
+  venue_id: string;
+  plan_id: string;
+  plan_slug?: PlanSlug;
+  owner_user_id?: string | null;
+  code: string;
+  stand_number: string;
+  stand_type: 'producto' | 'servicio';
+  category: string;
+  name: string;
+  summary: string;
+  summary_i18n: I18nMap;
+  phone?: string;
+  whatsapp?: string;
+  email?: string;
+  social_1?: string;
+  social_2?: string;
+  catalog_pdf_url?: string;
+  catalog_highlights?: string;
+  di_guiski_url?: string;
+  travelfest_url?: string;
+  is_featured: boolean;
+}
+
+export interface FairEvent {
+  id: string;
+  fair_id: string;
+  venue_id: string;
+  code: string;
+  category: 'artistico' | 'deportivo' | 'cultural';
+  event_type: string;
+  name: string;
+  name_i18n: I18nMap;
+  summary: string;
+  summary_i18n: I18nMap;
+  starts_at: string;
+  location_detail: string;
+  di_guiski_url?: string;
+  travelfest_url?: string;
+}
+
+export interface Raffle {
+  id: string;
+  fair_id: string;
+  stand_id: string | null;
+  title: string;
+  title_i18n: I18nMap;
+  description: string;
+  prize: string;
+  draw_date: string;
+  responsible_type: 'app' | 'feria' | 'stand';
+  is_active: boolean;
+}
+
+export interface FairCatalog {
+  fair: Fair;
+  plans: Plan[];
+  venues: Venue[];
+  stands: Stand[];
+  events: FairEvent[];
+  raffles: Raffle[];
+  cachedAt: string;
+}
+
+export interface VisitorProfile {
+  visitor_uuid: string;
+  full_name: string;
+  whatsapp: string;
+  company?: string;
+  preferred_lang: Language;
+}
+
+export interface StandLead {
+  client_event_id: string;
+  fair_id: string;
+  stand_id: string;
+  stand_name?: string;
+  visitor_uuid: string;
+  visitor_name: string;
+  visitor_whatsapp: string;
+  visitor_company?: string;
+  notes?: string;
+  lead_type: 'b2c' | 'b2b';
+  created_at: string;
+  synced?: boolean;
+}
+
+export interface RaffleTicket {
+  client_event_id: string;
+  raffle_id: string;
+  raffle_title?: string;
+  stand_id: string | null;
+  visitor_uuid: string;
+  visitor_name: string;
+  visitor_whatsapp: string;
+  ticket_code: string;
+  created_at: string;
+  synced?: boolean;
+}
+
+export interface VisitorNote {
+  client_event_id: string;
+  fair_id: string;
+  stand_id: string;
+  stand_name: string;
+  visitor_uuid: string;
+  note_text: string;
+  photo_data_url?: string;
+  created_at: string;
+  synced?: boolean;
+}
+
+export type SyncQueueItem =
+  | { id: string; type: 'lead'; payload: StandLead; createdAt: string }
+  | { id: string; type: 'ticket'; payload: RaffleTicket; createdAt: string }
+  | { id: string; type: 'note'; payload: VisitorNote; createdAt: string }
+  | {
+      id: string;
+      type: 'scan';
+      payload: { client_event_id: string; fair_id: string; stand_id: string; visitor_uuid: string; scanned_at: string };
+      createdAt: string;
+    };
