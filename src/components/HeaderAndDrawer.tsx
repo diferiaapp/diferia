@@ -34,6 +34,36 @@ interface HeaderAndDrawerProps {
   onOpenScan: () => void;
 }
 
+function LangFlag({ code }: { code: Language }) {
+  if (code === 'es') {
+    return (
+      <svg viewBox="0 0 24 16" className="h-2.5 w-3.5 rounded-[2px] shrink-0" aria-hidden="true">
+        <rect width="24" height="16" fill="#AA151B" />
+        <rect y="4" width="24" height="8" fill="#F1BF00" />
+      </svg>
+    );
+  }
+  if (code === 'en') {
+    return (
+      <svg viewBox="0 0 24 16" className="h-2.5 w-3.5 rounded-[2px] shrink-0" aria-hidden="true">
+        <rect width="24" height="16" fill="#B22234" />
+        <rect y="2" width="24" height="2" fill="#FFFFFF" />
+        <rect y="6" width="24" height="2" fill="#FFFFFF" />
+        <rect y="10" width="24" height="2" fill="#FFFFFF" />
+        <rect y="14" width="24" height="2" fill="#FFFFFF" />
+        <rect width="10" height="8" fill="#3C3B6E" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 16" className="h-2.5 w-3.5 rounded-[2px] shrink-0" aria-hidden="true">
+      <rect width="8" height="16" fill="#002395" />
+      <rect x="8" width="8" height="16" fill="#FFFFFF" />
+      <rect x="16" width="8" height="16" fill="#ED2939" />
+    </svg>
+  );
+}
+
 export function HeaderAndDrawer({
   fair,
   lang,
@@ -95,13 +125,14 @@ export function HeaderAndDrawer({
                   key={code}
                   type="button"
                   onClick={() => onChangeLang(code)}
-                  className={`rounded-full px-1.5 py-1 text-[10px] font-black uppercase transition ${
+                  className={`flex items-center gap-1 rounded-full px-1.5 py-1 text-[10px] font-black uppercase transition ${
                     lang === code
                       ? 'bg-slate-900 text-white shadow-sm'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  {code}
+                  <LangFlag code={code} />
+                  <span>{code}</span>
                 </button>
               ))}
             </div>

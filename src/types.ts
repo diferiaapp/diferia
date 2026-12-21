@@ -45,6 +45,10 @@ export interface Fair {
   edo_bandera?: string | null;
   poster_url?: string | null;
   logo_url?: string | null;
+  backing_espectaculos?: string | null;
+  backing_deportes?: string | null;
+  backing_aliados?: string | null;
+  backing_expoferias?: string | null;
   organizer_name: string;
   theme_primary: string;
   theme_secondary: string;
