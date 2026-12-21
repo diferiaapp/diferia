@@ -1,30 +1,54 @@
 import { useMemo, useState } from 'react';
-import { Clock, MapPin, MessageCircle, Search, Sparkles } from 'lucide-react';
+import { Clock, MapPin, PlusCircle, Search } from 'lucide-react';
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
-import { APP_LOGO_FALLBACK, type FairAliado, type Language } from '../types';
+import {
+  APP_LOGO_FALLBACK,
+  type CategoriaProductoServicio,
+  type Fair,
+  type FairAliado,
+  type Language,
+  type Plan,
+  type Sponsor,
+} from '../types';
+import { buildGoogleMapsUrl } from './AliadoDetailModal';
 
 interface AliadosViewProps {
   aliados: FairAliado[];
+  categories: CategoriaProductoServicio[];
+  plans: Plan[];
+  sponsors: Sponsor[];
+  fair: Fair;
   lang: Language;
-  accentColor: string;
+  onSelectAliado: (aliado: FairAliado) => void;
+  onOpenSelfRegister: () => void;
 }
 
-const DEFAULT_CATEGORIES = ['Hotel', 'Restaurante', 'Sportbar', 'Café'];
-
-export function AliadosView({ aliados, lang, accentColor }: AliadosViewProps) {
+export function AliadosView({
+  aliados,
+  categories,
+  plans,
+  sponsors,
+  fair,
+  lang,
+  onSelectAliado,
+  onOpenSelfRegister,
+}: AliadosViewProps) {
   const t = TRANSLATIONS[lang];
-  const [selectedCat, setSelectedCat] = useState<string>('all');
+  const [selectedCatId, setSelectedCatId] = useState<string>('all');
   const [query, setQuery] = useState('');
 
-  const categories = useMemo(() => {
-    const dynamic = aliados.map((a) => a.categoria).filter(Boolean);
-    return Array.from(new Set([...DEFAULT_CATEGORIES, ...dynamic]));
-  }, [aliados]);
+  const aliadoCategories = useMemo(() => {
+    return categories.filter((c) => c.scope === 'aliado' || c.scope === 'ambos');
+  }, [categories]);
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase();
+    const activeCat = aliadoCategories.find((c) => c.id === selectedCatId);
     return aliados.filter((a) => {
-      const catOk = selectedCat === 'all' || a.categoria.toLowerCase() === selectedCat.toLowerCase();
+      const catOk =
+        selectedCatId === 'all' ||
+        a.category_id === selectedCatId ||
+        (activeCat && a.categoria.toLowerCase() === activeCat.name.toLowerCase());
       const qOk =
         !q ||
         a.nombre.toLowerCase().includes(q) ||
@@ -32,15 +56,26 @@ export function AliadosView({ aliados, lang, accentColor }: AliadosViewProps) {
         a.resumen.toLowerCase().includes(q);
       return catOk && qOk;
     });
-  }, [aliados, selectedCat, query]);
+  }, [aliados, aliadoCategories, selectedCatId, query]);
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="font-display text-3xl font-black italic uppercase text-[#1a2b4b]">
-          {t.aliadosTitle}
-        </h2>
-        <p className="text-xs text-slate-500">{t.aliadosSubtitle}</p>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="font-display text-3xl font-black italic uppercase text-[#1a2b4b]">
+            {t.aliadosTitle}
+          </h2>
+          <p className="text-xs text-slate-500">{t.aliadosSubtitle}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenSelfRegister}
+          className="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-[11px] font-black uppercase text-white shadow-sm active:scale-95"
+          style={{ backgroundColor: fair.theme_secondary }}
+        >
+          <PlusCircle className="h-3.5 w-3.5" />
+          + Aliado
+        </button>
       </div>
 
       <div className="relative">
@@ -54,27 +89,28 @@ export function AliadosView({ aliados, lang, accentColor }: AliadosViewProps) {
         />
       </div>
 
+      {/* Category Pills from normalized table */}
       <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         <button
           type="button"
-          onClick={() => setSelectedCat('all')}
+          onClick={() => setSelectedCatId('all')}
           className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-            selectedCat === 'all' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 shadow-xs'
+            selectedCatId === 'all' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 shadow-xs'
           }`}
         >
           {t.allCategories}
         </button>
-        {categories.map((cat) => (
+        {aliadoCategories.map((cat) => (
           <button
-            key={cat}
+            key={cat.id}
             type="button"
-            onClick={() => setSelectedCat(cat)}
+            onClick={() => setSelectedCatId(cat.id)}
             className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-              selectedCat === cat ? 'text-white' : 'bg-white text-slate-600 shadow-xs'
+              selectedCatId === cat.id ? 'text-white' : 'bg-white text-slate-600 shadow-xs'
             }`}
-            style={selectedCat === cat ? { backgroundColor: accentColor } : undefined}
+            style={selectedCatId === cat.id ? { backgroundColor: fair.theme_secondary } : undefined}
           >
-            {cat}
+            {pickI18n(cat.name, cat.name_i18n, lang)}
           </button>
         ))}
       </div>
@@ -85,84 +121,101 @@ export function AliadosView({ aliados, lang, accentColor }: AliadosViewProps) {
         </div>
       ) : (
         <div className="space-y-3">
-          {filtered.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-[2rem] border border-slate-200/70 bg-white p-4 shadow-sm"
-            >
-              <div className="flex gap-3.5">
-                <img
-                  src={item.logo_url || item.poster_url || APP_LOGO_FALLBACK}
-                  alt={item.nombre}
-                  onError={(e) => {
-                    e.currentTarget.src = APP_LOGO_FALLBACK;
-                  }}
-                  className="h-16 w-16 shrink-0 rounded-2xl border border-slate-100 bg-[#FAF8F5] object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase text-white"
-                      style={{ backgroundColor: accentColor }}
-                    >
-                      {item.categoria}
-                    </span>
-                    <span className="text-[10px] font-bold uppercase text-slate-400">
-                      {item.tipo}
-                    </span>
+          {filtered.map((item) => {
+            const plan = plans.find((p) => p.id === item.plan_id || p.slug === item.plan_slug);
+            const sponsor =
+              plan?.allow_sponsor_banner && item.sponsor_id
+                ? sponsors.find((s) => s.id === item.sponsor_id)
+                : undefined;
+            const mapsUrl = buildGoogleMapsUrl(item, fair);
+
+            return (
+              <div
+                key={item.id}
+                className="overflow-hidden rounded-[2rem] border border-slate-200/70 bg-white shadow-sm transition hover:shadow-md"
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectAliado(item)}
+                  className="w-full p-4 text-left active:scale-[0.99]"
+                >
+                  <div className="flex gap-3.5">
+                    <img
+                      src={item.logo_url || item.poster_url || APP_LOGO_FALLBACK}
+                      alt={item.nombre}
+                      onError={(e) => {
+                        e.currentTarget.src = APP_LOGO_FALLBACK;
+                      }}
+                      className="h-16 w-16 shrink-0 rounded-2xl border border-slate-100 bg-[#FAF8F5] object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase text-white"
+                          style={{ backgroundColor: fair.theme_secondary }}
+                        >
+                          {item.categoria}
+                        </span>
+                        {item.approval_status === 'pendiente' && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-800">
+                            {t.pendingApprovalBadge}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-display mt-1 truncate text-xl font-black italic uppercase text-slate-900">
+                        {item.nombre}
+                      </h3>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
+                        {pickI18n(item.resumen, item.resumen_i18n, lang)}
+                      </p>
+                    </div>
                   </div>
-                  <h3 className="font-display mt-1 truncate text-xl font-black italic uppercase text-slate-900">
-                    {item.nombre}
-                  </h3>
-                  <p className="mt-0.5 text-xs text-slate-600">
-                    {pickI18n(item.resumen, item.resumen_i18n, lang)}
-                  </p>
-                </div>
-              </div>
+                </button>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
-                <div className="space-y-0.5">
-                  {item.direccion && (
-                    <p className="flex items-center gap-1 font-medium">
-                      <MapPin className="h-3 w-3 text-[#B91F1C]" />
-                      {item.direccion}
-                    </p>
-                  )}
-                  {item.horario && (
-                    <p className="flex items-center gap-1 font-medium">
-                      <Clock className="h-3 w-3" />
-                      {item.horario}
-                    </p>
-                  )}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2.5 text-[11px] text-slate-500">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {item.horario && (
+                      <span className="flex items-center gap-1 font-medium">
+                        <Clock className="h-3 w-3" />
+                        {item.horario}
+                      </span>
+                    )}
+                    {mapsUrl && (
+                      <a
+                        href={mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 font-bold text-slate-800 underline"
+                      >
+                        <MapPin className="h-3 w-3 text-[#B91F1C]" />
+                        Maps
+                      </a>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onSelectAliado(item)}
+                    className="font-extrabold text-[#B91F1C]"
+                  >
+                    {t.readMore} →
+                  </button>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  {item.di_guiski_url && (
-                    <a
-                      href={item.di_guiski_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white"
-                    >
-                      <Sparkles className="h-3 w-3" />
-                      Di Guiski
-                    </a>
-                  )}
-                  {item.whatsapp && (
-                    <a
-                      href={`https://wa.me/${item.whatsapp.replace(/\D/g, '')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white"
-                    >
-                      <MessageCircle className="h-3 w-3" />
-                      WhatsApp
-                    </a>
-                  )}
-                </div>
+                {sponsor && sponsor.banner_patrocinio && (
+                  <div className="border-t border-slate-100 bg-slate-50 px-4 py-2.5">
+                    <p className="mb-1 text-[9px] font-black uppercase tracking-widest text-slate-400">
+                      {t.sponsoredBy} {sponsor.name}
+                    </p>
+                    <img
+                      src={sponsor.banner_patrocinio}
+                      alt={sponsor.name}
+                      className="h-16 w-full rounded-xl object-cover"
+                    />
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

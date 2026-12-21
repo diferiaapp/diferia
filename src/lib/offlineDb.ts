@@ -193,6 +193,8 @@ export function getCachedCatalog(fairId?: string | null): FairCatalog {
     return {
       ...FISS_2027_SEED,
       fair: seedFair,
+      categories: FISS_2027_SEED.categories,
+      sponsors: [],
       expos: [],
       venues: [],
       stands: [],
@@ -215,13 +217,15 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
   }
 
   try {
-    const [fairsRes, estadosRes] = await Promise.all([
+    const [fairsRes, estadosRes, categoriesRes] = await Promise.all([
       supabase.from('fairs').select('*').eq('is_active', true).order('active_year', { ascending: false }),
       supabase.from('estados_ve').select('*').order('name'),
+      supabase.from('categorias_productos_servicios').select('*').eq('is_active', true).order('sort_order'),
     ]);
 
     const allFairs: Fair[] = fairsRes.data?.length ? fairsRes.data : local.fairs;
     const allEstados: EstadoVe[] = estadosRes.data || local.estados || [];
+    const allCategories = !categoriesRes.error && categoriesRes.data?.length ? categoriesRes.data : local.categories;
     const targetFairId = preferredFairId || getSelectedFairId();
     const activeFair =
       (targetFairId ? allFairs.find((f) => f.id === targetFairId) : null) || allFairs[0] || local.fair;
@@ -230,6 +234,7 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
 
     const [
       plansRes,
+      sponsorsRes,
       exposRes,
       venuesRes,
       standsRes,
@@ -240,6 +245,7 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
       trendingRes,
     ] = await Promise.all([
       supabase.from('plans').select('*').order('sort_order'),
+      supabase.from('sponsors').select('*').eq('fair_id', activeFair.id),
       supabase.from('fairs_expos').select('*').eq('fair_id', activeFair.id).eq('is_active', true).order('sort_order'),
       supabase.from('venues').select('*').eq('fair_id', activeFair.id).order('sort_order'),
       supabase.from('stands').select('*').eq('fair_id', activeFair.id).eq('is_active', true),
@@ -257,6 +263,8 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
       fair: activeFair,
       fairs: allFairs,
       estados: allEstados,
+      categories: allCategories,
+      sponsors: sponsorsRes.data || [],
       expos: !exposRes.error && exposRes.data ? exposRes.data : activeFair.code === 'FISS2027' ? FISS_2027_SEED.expos : [],
       plans,
       venues: venuesRes.data || [],
@@ -268,7 +276,10 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
       raffles: rafflesRes.data || [],
       news: !newsRes.error && newsRes.data ? newsRes.data : activeFair.code === 'FISS2027' ? FISS_2027_SEED.news : [],
       aliados: !aliadosRes.error && aliadosRes.data
-        ? aliadosRes.data
+        ? (aliadosRes.data as FairCatalog['aliados']).map((a) => ({
+            ...a,
+            plan_slug: a.plan_id ? plansById.get(a.plan_id)?.slug || 'bronce' : 'bronce',
+          }))
         : activeFair.code === 'FISS2027'
         ? FISS_2027_SEED.aliados
         : [],

@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Music,
   Newspaper,
+  PlusCircle,
   QrCode,
   Search,
   Sparkles,
@@ -19,12 +20,14 @@ import {
   Trophy,
 } from 'lucide-react';
 import { AdminPortal } from './components/AdminPortal';
+import { AliadoDetailModal } from './components/AliadoDetailModal';
 import { AliadosView } from './components/AliadosView';
 import { BottomNav } from './components/BottomNav';
 import { FairsModal } from './components/FairsModal';
 import { HeaderAndDrawer } from './components/HeaderAndDrawer';
 import { NewsModal } from './components/NewsModal';
 import { PlansModal } from './components/PlansModal';
+import { SelfRegisterModal } from './components/SelfRegisterModal';
 import { StandDetailModal } from './components/StandDetailModal';
 import { TRANSLATIONS, pickI18n } from './i18n/translations';
 import {
@@ -42,6 +45,7 @@ import {
 import {
   APP_LOGO_FALLBACK,
   type Fair,
+  type FairAliado,
   type FairCatalog,
   type FairNews,
   type Language,
@@ -63,10 +67,16 @@ export function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [fairsOpen, setFairsOpen] = useState(false);
   const [plansOpen, setPlansOpen] = useState(false);
+  const [registerModal, setRegisterModal] = useState<{ open: boolean; mode: 'stand' | 'aliado' }>({
+    open: false,
+    mode: 'stand',
+  });
   const [selectedStand, setSelectedStand] = useState<Stand | null>(null);
+  const [selectedAliado, setSelectedAliado] = useState<FairAliado | null>(null);
   const [selectedNews, setSelectedNews] = useState<FairNews | null>(null);
 
   const [selectedExpoId, setSelectedExpoId] = useState<string>('all');
+  const [selectedStandCatId, setSelectedStandCatId] = useState<string>('all');
   const [expoOfflineInfo, setExpoOfflineInfo] = useState<string | null>(null);
   const [newsTypeFilter, setNewsTypeFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -189,10 +199,19 @@ export function App() {
     return catalog.venues.filter((v) => !v.expo_id || v.expo_id === selectedExpoId);
   }, [catalog.venues, selectedExpoId]);
 
+  const standCategories = useMemo(() => {
+    return catalog.categories.filter((c) => c.scope === 'stand' || c.scope === 'ambos');
+  }, [catalog.categories]);
+
   const filteredStands = useMemo(() => {
+    const activeCat = standCategories.find((c) => c.id === selectedStandCatId);
     return catalog.stands.filter((s) => {
       const matchesExpo = selectedExpoId === 'all' || s.expo_id === selectedExpoId;
       const matchesVenue = selectedVenueId === 'all' || s.venue_id === selectedVenueId;
+      const matchesCat =
+        selectedStandCatId === 'all' ||
+        s.category_id === selectedStandCatId ||
+        (activeCat && s.category.toLowerCase() === activeCat.name.toLowerCase());
       const q = searchQuery.toLowerCase();
       const matchesQuery =
         !q ||
@@ -200,9 +219,9 @@ export function App() {
         s.category.toLowerCase().includes(q) ||
         s.stand_number.toLowerCase().includes(q) ||
         s.summary.toLowerCase().includes(q);
-      return matchesExpo && matchesVenue && matchesQuery;
+      return matchesExpo && matchesVenue && matchesCat && matchesQuery;
     });
-  }, [catalog.stands, selectedExpoId, selectedVenueId, searchQuery]);
+  }, [catalog.stands, standCategories, selectedStandCatId, selectedExpoId, selectedVenueId, searchQuery]);
 
   const filteredEvents = useMemo(() => {
     return catalog.events.filter((ev) => {
@@ -271,6 +290,7 @@ export function App() {
           setIsAdminRoute(true);
         }}
         onOpenPlans={() => setPlansOpen(true)}
+        onOpenSelfRegister={() => setRegisterModal({ open: true, mode: 'stand' })}
         onOpenScan={() => {
           setActiveTab('home');
           const first = filteredStands[0] || catalog.stands[0];
@@ -623,9 +643,20 @@ export function App() {
 
         {activeTab === 'expo' && (
           <div className="space-y-4">
-            <h2 className="font-display text-3xl font-black italic uppercase text-[#1a2b4b]">
-              {t.exposTitle} & {t.navExpo}
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-3xl font-black italic uppercase text-[#1a2b4b]">
+                {t.exposTitle} & {t.navExpo}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setRegisterModal({ open: true, mode: 'stand' })}
+                className="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-[11px] font-black uppercase text-white shadow-sm active:scale-95"
+                style={{ backgroundColor: fair.theme_secondary }}
+              >
+                <PlusCircle className="h-3.5 w-3.5" />
+                + Stand
+              </button>
+            </div>
 
             {catalog.expos.length > 0 && (
               <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
@@ -684,6 +715,42 @@ export function App() {
               />
             </div>
 
+            {/* Normalized Stand Categories Pills */}
+            {standCategories.length > 0 && (
+              <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedStandCatId('all')}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                    selectedStandCatId === 'all'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white text-slate-600 shadow-xs'
+                  }`}
+                >
+                  {t.allCategories}
+                </button>
+                {standCategories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedStandCatId(cat.id)}
+                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                      selectedStandCatId === cat.id
+                        ? 'text-white'
+                        : 'bg-white text-slate-600 shadow-xs'
+                    }`}
+                    style={
+                      selectedStandCatId === cat.id
+                        ? { backgroundColor: fair.theme_secondary }
+                        : undefined
+                    }
+                  >
+                    {pickI18n(cat.name, cat.name_i18n, lang)}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
               <button
                 type="button"
@@ -730,13 +797,18 @@ export function App() {
                       className="h-14 w-14 shrink-0 rounded-2xl border border-slate-100 bg-[#FAF8F5] object-cover"
                     />
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span
                           className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase text-white"
                           style={{ backgroundColor: fair.theme_secondary }}
                         >
                           {stand.stand_number}
                         </span>
+                        {stand.approval_status === 'pendiente' && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-800">
+                            {t.pendingApprovalBadge}
+                          </span>
+                        )}
                         <span className="text-[10px] font-bold uppercase text-slate-400">
                           {stand.category}
                         </span>
@@ -761,8 +833,13 @@ export function App() {
         {activeTab === 'aliados' && (
           <AliadosView
             aliados={catalog.aliados}
+            categories={catalog.categories}
+            plans={catalog.plans}
+            sponsors={catalog.sponsors}
+            fair={fair}
             lang={lang}
-            accentColor={fair.theme_secondary}
+            onSelectAliado={(item) => setSelectedAliado(item)}
+            onOpenSelfRegister={() => setRegisterModal({ open: true, mode: 'aliado' })}
           />
         )}
 
@@ -964,10 +1041,30 @@ export function App() {
       <StandDetailModal
         stand={selectedStand}
         raffles={catalog.raffles}
+        plans={catalog.plans}
+        sponsors={catalog.sponsors}
         lang={lang}
         accentColor={fair.theme_secondary}
         onClose={() => setSelectedStand(null)}
         onDataChanged={() => void reloadJourney()}
+      />
+
+      <AliadoDetailModal
+        aliado={selectedAliado}
+        fair={fair}
+        plans={catalog.plans}
+        sponsors={catalog.sponsors}
+        lang={lang}
+        onClose={() => setSelectedAliado(null)}
+      />
+
+      <SelfRegisterModal
+        open={registerModal.open}
+        initialMode={registerModal.mode}
+        catalog={catalog}
+        lang={lang}
+        onClose={() => setRegisterModal((prev) => ({ ...prev, open: false }))}
+        onRegistered={(updated) => setCatalog(updated)}
       />
 
       <PlansModal

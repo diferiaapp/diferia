@@ -7,6 +7,7 @@ import {
   Crown,
   Globe,
   Menu,
+  PlusCircle,
   QrCode,
   RefreshCw,
   ShieldCheck,
@@ -32,6 +33,7 @@ interface HeaderAndDrawerProps {
   onOpenAdmin: () => void;
   onOpenPlans: () => void;
   onOpenScan: () => void;
+  onOpenSelfRegister: () => void;
 }
 
 function LangFlag({ code }: { code: Language }) {
@@ -78,6 +80,7 @@ export function HeaderAndDrawer({
   onOpenAdmin,
   onOpenPlans,
   onOpenScan,
+  onOpenSelfRegister,
 }: HeaderAndDrawerProps) {
   const t = TRANSLATIONS[lang];
   const fairTitle = pickI18n(fair.name, fair.name_i18n, lang);
@@ -284,6 +287,17 @@ export function HeaderAndDrawer({
                 >
                   <Crown className="h-4 w-4 text-amber-500" />
                   {t.plansCardTitle}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    onOpenSelfRegister();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl bg-emerald-50 px-3.5 py-2.5 text-left text-sm font-bold text-emerald-800 hover:bg-emerald-100"
+                >
+                  <PlusCircle className="h-4 w-4 text-emerald-700" />
+                  {t.selfRegisterCta}
                 </button>
                 <button
                   type="button"

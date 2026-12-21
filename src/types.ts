@@ -13,6 +13,25 @@ export interface EstadoVe {
   bandera_estado?: string | null;
 }
 
+export interface CategoriaProductoServicio {
+  id: string;
+  slug: string;
+  scope: 'stand' | 'aliado' | 'ambos';
+  name: string;
+  name_i18n: I18nMap;
+  sort_order: number;
+}
+
+export interface Sponsor {
+  id: string;
+  fair_id: string;
+  name: string;
+  tier?: string;
+  logo_url?: string | null;
+  banner_patrocinio?: string | null;
+  website_url?: string | null;
+}
+
 export interface Plan {
   id: string;
   slug: PlanSlug;
@@ -23,6 +42,7 @@ export interface Plan {
   allow_raffles: boolean;
   allow_lead_export: boolean;
   allow_di_guiski: boolean;
+  allow_sponsor_banner: boolean;
   featured_placement: boolean;
 }
 
@@ -100,6 +120,10 @@ export interface FairAliado {
   edo_bandera?: string | null;
   tipo: 'evento' | 'empresa' | 'producto' | 'servicio';
   categoria: string;
+  category_id?: string | null;
+  plan_id?: string | null;
+  plan_slug?: PlanSlug;
+  sponsor_id?: string | null;
   nombre: string;
   resumen: string;
   resumen_i18n?: I18nMap;
@@ -110,8 +134,10 @@ export interface FairAliado {
   email?: string | null;
   red_social?: string | null;
   direccion?: string | null;
+  maps_url?: string | null;
   horario?: string | null;
   di_guiski_url?: string | null;
+  approval_status?: 'pendiente' | 'aprobado';
   is_featured: boolean;
 }
 
@@ -151,6 +177,9 @@ export interface Stand {
   stand_number: string;
   stand_type: 'producto' | 'servicio';
   category: string;
+  category_id?: string | null;
+  sponsor_id?: string | null;
+  approval_status?: 'pendiente' | 'aprobado';
   name: string;
   summary: string;
   summary_i18n: I18nMap;
@@ -203,6 +232,8 @@ export interface FairCatalog {
   fair: Fair;
   fairs: Fair[];
   estados: EstadoVe[];
+  categories: CategoriaProductoServicio[];
+  sponsors: Sponsor[];
   expos: FairExpo[];
   plans: Plan[];
   venues: Venue[];

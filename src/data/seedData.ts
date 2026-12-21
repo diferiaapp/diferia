@@ -69,6 +69,18 @@ export const FISS_2027_SEED: FairCatalog = {
   fair: FISS_FAIR,
   fairs: [FISS_FAIR, CHINITA_FAIR],
   estados: [],
+  categories: [
+    { id: 'cat-hotel', slug: 'hotel', scope: 'aliado', name: 'Hotel', name_i18n: { es: 'Hotel', en: 'Hotel', fr: 'Hôtel' }, sort_order: 1 },
+    { id: 'cat-restaurante', slug: 'restaurante', scope: 'aliado', name: 'Restaurante', name_i18n: { es: 'Restaurante', en: 'Restaurant', fr: 'Restaurant' }, sort_order: 2 },
+    { id: 'cat-sportbar', slug: 'sportbar', scope: 'aliado', name: 'Sportbar', name_i18n: { es: 'Sportbar', en: 'Sportbar', fr: 'Sportbar' }, sort_order: 3 },
+    { id: 'cat-cafe', slug: 'cafe', scope: 'aliado', name: 'Café', name_i18n: { es: 'Café', en: 'Café', fr: 'Café' }, sort_order: 4 },
+    { id: 'cat-agro', slug: 'agroindustria-genetica', scope: 'stand', name: 'Agroindustria & Genética', name_i18n: { es: 'Agroindustria & Genética', en: 'Agribusiness & Genetics', fr: 'Agro-industrie & Génétique' }, sort_order: 5 },
+    { id: 'cat-tech', slug: 'tecnologia-energia', scope: 'stand', name: 'Tecnología & Energía', name_i18n: { es: 'Tecnología & Energía', en: 'Tech & Energy', fr: 'Technologie & Énergie' }, sort_order: 6 },
+    { id: 'cat-gastro', slug: 'gastronomia', scope: 'ambos', name: 'Gastronomía', name_i18n: { es: 'Gastronomía', en: 'Gastronomy', fr: 'Gastronomie' }, sort_order: 7 },
+    { id: 'cat-artesania', slug: 'artesania', scope: 'ambos', name: 'Artesanía', name_i18n: { es: 'Artesanía', en: 'Crafts', fr: 'Artisanat' }, sort_order: 8 },
+    { id: 'cat-servicios', slug: 'servicios', scope: 'ambos', name: 'Servicios', name_i18n: { es: 'Servicios', en: 'Services', fr: 'Services' }, sort_order: 9 },
+  ],
+  sponsors: [],
   expos: [
     {
       id: 'expo-asogata',
@@ -149,6 +161,7 @@ export const FISS_2027_SEED: FairCatalog = {
       allow_raffles: false,
       allow_lead_export: false,
       allow_di_guiski: false,
+      allow_sponsor_banner: false,
       featured_placement: false,
     },
     {
@@ -165,6 +178,7 @@ export const FISS_2027_SEED: FairCatalog = {
       allow_raffles: true,
       allow_lead_export: true,
       allow_di_guiski: false,
+      allow_sponsor_banner: true,
       featured_placement: false,
     },
     {
@@ -181,6 +195,7 @@ export const FISS_2027_SEED: FairCatalog = {
       allow_raffles: true,
       allow_lead_export: true,
       allow_di_guiski: true,
+      allow_sponsor_banner: true,
       featured_placement: true,
     },
   ],

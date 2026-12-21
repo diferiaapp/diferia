@@ -18,11 +18,13 @@ import {
   queueVisitorNote,
   saveVisitorProfile,
 } from '../lib/offlineDb';
-import type { Language, Raffle, Stand } from '../types';
+import type { Language, Plan, Raffle, Sponsor, Stand } from '../types';
 
 interface StandDetailModalProps {
   stand: Stand | null;
   raffles: Raffle[];
+  plans?: Plan[];
+  sponsors?: Sponsor[];
   lang: Language;
   accentColor: string;
   onClose: () => void;
@@ -32,6 +34,8 @@ interface StandDetailModalProps {
 export function StandDetailModal({
   stand,
   raffles,
+  plans = [],
+  sponsors = [],
   lang,
   accentColor,
   onClose,
@@ -158,6 +162,11 @@ export function StandDetailModal({
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-slate-600">
                 {stand.plan_slug || 'bronce'}
               </span>
+              {stand.approval_status === 'pendiente' && (
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-amber-800">
+                  {t.pendingApprovalBadge}
+                </span>
+              )}
               <span className="text-[11px] font-semibold text-slate-400">{stand.category}</span>
             </div>
             <h2 className="font-display mt-2 text-3xl font-black italic uppercase leading-none text-slate-900">
@@ -363,6 +372,28 @@ export function StandDetailModal({
             <p className="mt-2 text-[11px] font-bold text-emerald-700">{t.noteSaved}</p>
           )}
         </div>
+
+        {/* Sponsor Banner for Paid Plans */}
+        {(() => {
+          const standPlan = plans.find((p) => p.id === stand.plan_id || p.slug === stand.plan_slug);
+          const sponsor =
+            standPlan?.allow_sponsor_banner && stand.sponsor_id
+              ? sponsors.find((s) => s.id === stand.sponsor_id)
+              : undefined;
+          if (!sponsor || !sponsor.banner_patrocinio) return null;
+          return (
+            <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+              <p className="mb-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                {t.sponsoredBy} {sponsor.name}
+              </p>
+              <img
+                src={sponsor.banner_patrocinio}
+                alt={sponsor.name}
+                className="h-20 w-full rounded-xl object-cover"
+              />
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
