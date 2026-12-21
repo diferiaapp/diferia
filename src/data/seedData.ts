@@ -1,38 +1,138 @@
-import type { FairCatalog } from '../types';
+import type { Fair, FairCatalog } from '../types';
+
+export const FISS_FAIR: Fair = {
+  id: '00000000-0000-0000-0000-00000000f155',
+  code: 'FISS2027',
+  slug: 'fiss27',
+  name: 'Feria Internacional de San Sebastián 2027',
+  name_i18n: {
+    es: 'Feria Internacional de San Sebastián 2027',
+    en: 'San Sebastián International Fair 2027',
+    fr: 'Foire Internationale de San Sebastián 2027',
+  },
+  summary:
+    'El primer recinto ferial inteligente de Venezuela: comercio, ganadería, ciclismo, conciertos y cultura en San Cristóbal.',
+  summary_i18n: {
+    es: 'El primer recinto ferial inteligente de Venezuela: comercio, ganadería, ciclismo, conciertos y cultura en San Cristóbal.',
+    en: "Venezuela's first smart fairground: commerce, livestock, cycling, concerts, and culture in San Cristóbal.",
+    fr: 'Le premier parc des expositions intelligent du Venezuela : commerce, élevage, cyclisme, concerts et culture à San Cristóbal.',
+  },
+  active_year: 2027,
+  start_date: '2027-01-15',
+  end_date: '2027-01-31',
+  status: 'activa',
+  location_state: 'Táchira',
+  location_municipality: 'San Cristóbal',
+  organizer_name: 'Comité Organizador FISS & Gremios',
+  theme_primary: '#EDBBA4',
+  theme_secondary: '#B91F1C',
+  theme_base: '#FFFFFF',
+  di_guiski_url: 'https://di-guiski.vercel.app/',
+  travelfest_url: 'https://travelfest58.com/',
+  emergency_url: 'https://wa.me/584140000000?text=Emergencia%20FISS%202027',
+};
+
+export const CHINITA_FAIR: Fair = {
+  id: '00000000-0000-0000-0000-00000000c417',
+  code: 'CHINITA26',
+  slug: 'chinita26',
+  name: 'Feria de La Chinita 2026',
+  name_i18n: {
+    es: 'Feria de La Chinita 2026',
+    en: 'La Chinita Fair 2026',
+    fr: 'Foire de La Chinita 2026',
+  },
+  summary:
+    'Tradición zuliana, gaita, exposiciones comerciales en el Tibisay y encuentros deportivos en Maracaibo.',
+  summary_i18n: {
+    es: 'Tradición zuliana, gaita, exposiciones comerciales en el Tibisay y encuentros deportivos en Maracaibo.',
+    en: 'Zulia tradition, gaita music, trade expos and sports in Maracaibo.',
+    fr: 'Tradition du Zulia, musique gaita, expositions commerciales et sports à Maracaibo.',
+  },
+  active_year: 2026,
+  start_date: '2026-11-10',
+  end_date: '2026-11-22',
+  status: 'activa',
+  location_state: 'Zulia',
+  location_municipality: 'Maracaibo',
+  organizer_name: 'Comité de Feria Zulia',
+  theme_primary: '#FDE68A',
+  theme_secondary: '#1D4ED8',
+  theme_base: '#FFFFFF',
+  di_guiski_url: 'https://di-guiski.vercel.app/',
+  travelfest_url: 'https://travelfest58.com/',
+  emergency_url: 'https://wa.me/584140000000?text=Emergencia%20Chinita',
+};
 
 export const FISS_2027_SEED: FairCatalog = {
   cachedAt: new Date().toISOString(),
-  fair: {
-    id: '00000000-0000-0000-0000-00000000f155',
-    code: 'FISS2027',
-    slug: 'fiss27',
-    name: 'Feria Internacional de San Sebastián 2027',
-    name_i18n: {
-      es: 'Feria Internacional de San Sebastián 2027',
-      en: 'San Sebastián International Fair 2027',
-      fr: 'Foire Internationale de San Sebastián 2027',
+  fair: FISS_FAIR,
+  fairs: [FISS_FAIR, CHINITA_FAIR],
+  expos: [
+    {
+      id: 'expo-asogata',
+      fair_id: FISS_FAIR.id,
+      code: 'EXPO-ASOGATA',
+      name: 'Expo Ganadera ASOGATA',
+      name_i18n: {
+        es: 'Expo Ganadera ASOGATA',
+        en: 'ASOGATA Livestock Expo',
+        fr: 'Expo Élevage ASOGATA',
+      },
+      summary: 'Juzgamiento bovino, subasta élite y maquinaria agroindustrial.',
+      summary_i18n: {
+        es: 'Juzgamiento bovino, subasta élite y maquinaria agroindustrial.',
+        en: 'Cattle judging, elite auction and agribusiness machinery.',
+        fr: 'Concours bovin, enchères élite et machines agricoles.',
+      },
+      organizer_name: 'ASOGATA Táchira',
+      start_date: '2027-01-16',
+      end_date: '2027-01-28',
+      sort_order: 1,
     },
-    summary:
-      'El primer recinto ferial inteligente de Venezuela: comercio, ganadería, ciclismo, conciertos y cultura en San Cristóbal.',
-    summary_i18n: {
-      es: 'El primer recinto ferial inteligente de Venezuela: comercio, ganadería, ciclismo, conciertos y cultura en San Cristóbal.',
-      en: "Venezuela's first smart fairground: commerce, livestock, cycling, concerts, and culture in San Cristóbal.",
-      fr: 'Le premier parc des expositions intelligent du Venezuela : commerce, élevage, cyclisme, concerts et culture à San Cristóbal.',
+    {
+      id: 'expo-pabellon',
+      fair_id: FISS_FAIR.id,
+      code: 'EXPO-PABELLON',
+      name: 'Expo Comercio Pueblo Nuevo',
+      name_i18n: {
+        es: 'Expo Comercio Pueblo Nuevo',
+        en: 'Pueblo Nuevo Trade Expo',
+        fr: 'Expo Commerce Pueblo Nuevo',
+      },
+      summary: 'Tecnología, energía solar, industria, servicios B2B y comercio.',
+      summary_i18n: {
+        es: 'Tecnología, energía solar, industria, servicios B2B y comercio.',
+        en: 'Technology, solar energy, industry, B2B services and trade.',
+        fr: 'Technologie, énergie solaire, industrie, services B2B et commerce.',
+      },
+      organizer_name: 'Cámara de Comercio e Industria',
+      start_date: '2027-01-15',
+      end_date: '2027-01-31',
+      sort_order: 2,
     },
-    active_year: 2027,
-    start_date: '2027-01-15',
-    end_date: '2027-01-31',
-    status: 'activa',
-    location_state: 'Táchira',
-    location_municipality: 'San Cristóbal',
-    organizer_name: 'Comité Organizador FISS & Gremios',
-    theme_primary: '#EDBBA4',
-    theme_secondary: '#B91F1C',
-    theme_base: '#FFFFFF',
-    di_guiski_url: 'https://di-guiski.vercel.app/',
-    travelfest_url: 'https://travelfest58.com/',
-    emergency_url: 'https://wa.me/584140000000?text=Emergencia%20FISS%202027',
-  },
+    {
+      id: 'expo-artesanos',
+      fair_id: FISS_FAIR.id,
+      code: 'EXPO-ARTESANOS',
+      name: 'Feria de Artesanos y Orquídeas',
+      name_i18n: {
+        es: 'Feria de Artesanos y Orquídeas',
+        en: 'Artisans & Orchids Fair',
+        fr: 'Foire des Artisans et Orchidées',
+      },
+      summary: 'Artesanía andina, floricultura, café de especialidad y gastronomía típica.',
+      summary_i18n: {
+        es: 'Artesanía andina, floricultura, café de especialidad y gastronomía típica.',
+        en: 'Andean crafts, floriculture, specialty coffee and local gastronomy.',
+        fr: 'Artisanat andin, floriculture, café de spécialité et gastronomie.',
+      },
+      organizer_name: 'Asociación de Artesanos del Táchira',
+      start_date: '2027-01-18',
+      end_date: '2027-01-30',
+      sort_order: 3,
+    },
+  ],
   plans: [
     {
       id: 'plan-bronce',
@@ -86,14 +186,11 @@ export const FISS_2027_SEED: FairCatalog = {
   venues: [
     {
       id: 'venue-pab-ven',
-      fair_id: '00000000-0000-0000-0000-00000000f155',
+      fair_id: FISS_FAIR.id,
+      expo_id: 'expo-pabellon',
       code: 'PAB-VEN',
       name: 'Pabellón Venezuela',
-      name_i18n: {
-        es: 'Pabellón Venezuela',
-        en: 'Venezuela Pavilion',
-        fr: 'Pavillon Venezuela',
-      },
+      name_i18n: { es: 'Pabellón Venezuela', en: 'Venezuela Pavilion', fr: 'Pavillon Venezuela' },
       summary: 'Zona comercial principal, tecnología, industria y comercio B2B.',
       summary_i18n: {
         es: 'Zona comercial principal, tecnología, industria y comercio B2B.',
@@ -105,14 +202,11 @@ export const FISS_2027_SEED: FairCatalog = {
     },
     {
       id: 'venue-asogata',
-      fair_id: '00000000-0000-0000-0000-00000000f155',
+      fair_id: FISS_FAIR.id,
+      expo_id: 'expo-asogata',
       code: 'ASOGATA',
       name: 'Parque Exposición ASOGATA',
-      name_i18n: {
-        es: 'Parque Exposición ASOGATA',
-        en: 'ASOGATA Livestock Park',
-        fr: "Parc d'Exposition ASOGATA",
-      },
+      name_i18n: { es: 'Parque Exposición ASOGATA', en: 'ASOGATA Livestock Park', fr: "Parc d'Exposition ASOGATA" },
       summary: 'Ganadería, agroindustria, maquinaria agrícola y genética.',
       summary_i18n: {
         es: 'Ganadería, agroindustria, maquinaria agrícola y genética.',
@@ -124,14 +218,11 @@ export const FISS_2027_SEED: FairCatalog = {
     },
     {
       id: 'venue-plaza',
-      fair_id: '00000000-0000-0000-0000-00000000f155',
+      fair_id: FISS_FAIR.id,
+      expo_id: 'expo-pabellon',
       code: 'PLAZA-CON',
       name: 'Plaza de Conciertos y Cultura',
-      name_i18n: {
-        es: 'Plaza de Conciertos y Cultura',
-        en: 'Concerts & Culture Plaza',
-        fr: 'Place des Concerts et Culture',
-      },
+      name_i18n: { es: 'Plaza de Conciertos y Cultura', en: 'Concerts & Culture Plaza', fr: 'Place des Concerts et Culture' },
       summary: 'Megaconciertos, Elección de la Reina, desfiles y gastronomía.',
       summary_i18n: {
         es: 'Megaconciertos, Elección de la Reina, desfiles y gastronomía.',
@@ -145,7 +236,8 @@ export const FISS_2027_SEED: FairCatalog = {
   stands: [
     {
       id: 'stand-104',
-      fair_id: '00000000-0000-0000-0000-00000000f155',
+      fair_id: FISS_FAIR.id,
+      expo_id: 'expo-asogata',
       venue_id: 'venue-asogata',
       plan_id: 'plan-gold',
       plan_slug: 'gold',
@@ -170,7 +262,8 @@ export const FISS_2027_SEED: FairCatalog = {
     },
     {
       id: 'stand-208',
-      fair_id: '00000000-0000-0000-0000-00000000f155',
+      fair_id: FISS_FAIR.id,
+      expo_id: 'expo-pabellon',
       venue_id: 'venue-pab-ven',
       plan_id: 'plan-silver',
       plan_slug: 'silver',
@@ -193,7 +286,8 @@ export const FISS_2027_SEED: FairCatalog = {
     },
     {
       id: 'stand-312',
-      fair_id: '00000000-0000-0000-0000-00000000f155',
+      fair_id: FISS_FAIR.id,
+      expo_id: 'expo-artesanos',
       venue_id: 'venue-pab-ven',
       plan_id: 'plan-bronce',
       plan_slug: 'bronce',
@@ -212,13 +306,14 @@ export const FISS_2027_SEED: FairCatalog = {
       email: 'hola@cafeparamo.ve',
       social_1: '@cafeparamo',
       catalog_highlights: 'Grano entero y molido: Bourbon Rosado, Caturra y Geisha.',
-      is_featured: false,
+      is_featured: true,
     },
   ],
   events: [
     {
       id: 'evt-vuelta',
-      fair_id: '00000000-0000-0000-0000-00000000f155',
+      fair_id: FISS_FAIR.id,
+      expo_id: 'expo-pabellon',
       venue_id: 'venue-plaza',
       code: 'EVT-VUELTA',
       category: 'deportivo',
@@ -240,7 +335,8 @@ export const FISS_2027_SEED: FairCatalog = {
     },
     {
       id: 'evt-reina',
-      fair_id: '00000000-0000-0000-0000-00000000f155',
+      fair_id: FISS_FAIR.id,
+      expo_id: 'expo-pabellon',
       venue_id: 'venue-plaza',
       code: 'EVT-REINA',
       category: 'cultural',
@@ -262,7 +358,8 @@ export const FISS_2027_SEED: FairCatalog = {
     },
     {
       id: 'evt-subasta',
-      fair_id: '00000000-0000-0000-0000-00000000f155',
+      fair_id: FISS_FAIR.id,
+      expo_id: 'expo-asogata',
       venue_id: 'venue-asogata',
       code: 'EVT-SUBASTA',
       category: 'artistico',
@@ -286,7 +383,8 @@ export const FISS_2027_SEED: FairCatalog = {
   raffles: [
     {
       id: 'raffle-104',
-      fair_id: '00000000-0000-0000-0000-00000000f155',
+      fair_id: FISS_FAIR.id,
+      expo_id: 'expo-asogata',
       stand_id: 'stand-104',
       title: 'Gran Rifa Kit Solar Ganadero',
       title_i18n: {
@@ -302,7 +400,8 @@ export const FISS_2027_SEED: FairCatalog = {
     },
     {
       id: 'raffle-208',
-      fair_id: '00000000-0000-0000-0000-00000000f155',
+      fair_id: FISS_FAIR.id,
+      expo_id: 'expo-pabellon',
       stand_id: 'stand-208',
       title: 'Sorteo Estación Portátil 1000W',
       title_i18n: {
@@ -315,6 +414,26 @@ export const FISS_2027_SEED: FairCatalog = {
       draw_date: '2027-01-31T18:00:00-04:00',
       responsible_type: 'stand',
       is_active: true,
+    },
+  ],
+  news: [
+    {
+      id: 'news-2',
+      fair_id: FISS_FAIR.id,
+      news_type: 'comercial',
+      title: 'Rueda de Negocios Agroindustrial abre registros B2B en ASOGATA',
+      summary: 'Productores y proveedores de energía solar y genética bovina se reúnen este fin de semana.',
+      published_at: '2027-01-17T14:30:00-04:00',
+      source: 'ASOGATA',
+    },
+    {
+      id: 'news-1',
+      fair_id: FISS_FAIR.id,
+      news_type: 'oficial',
+      title: 'Inauguración de los Pabellones Inteligentes FISS 2027',
+      summary: 'Más de 180 expositores ya operan con captura de leads offline-first y rifas digitales en Pueblo Nuevo y ASOGATA.',
+      published_at: '2027-01-15T10:00:00-04:00',
+      source: 'Prensa FISS',
     },
   ],
 };

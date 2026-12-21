@@ -40,9 +40,38 @@ export interface Fair {
   emergency_url?: string;
 }
 
+export interface FairExpo {
+  id: string;
+  fair_id: string;
+  code: string;
+  name: string;
+  name_i18n: I18nMap;
+  summary: string;
+  summary_i18n: I18nMap;
+  organizer_name: string;
+  start_date: string;
+  end_date: string;
+  contact_info?: string;
+  whatsapp?: string;
+  sort_order: number;
+}
+
+export interface FairNews {
+  id: string;
+  fair_id: string;
+  news_type: string;
+  title: string;
+  summary: string;
+  image_url?: string;
+  published_at: string;
+  source?: string;
+  external_url?: string;
+}
+
 export interface Venue {
   id: string;
   fair_id: string;
+  expo_id?: string | null;
   code: string;
   name: string;
   name_i18n: I18nMap;
@@ -55,6 +84,7 @@ export interface Venue {
 export interface Stand {
   id: string;
   fair_id: string;
+  expo_id?: string | null;
   venue_id: string;
   plan_id: string;
   plan_slug?: PlanSlug;
@@ -81,6 +111,7 @@ export interface Stand {
 export interface FairEvent {
   id: string;
   fair_id: string;
+  expo_id?: string | null;
   venue_id: string;
   code: string;
   category: 'artistico' | 'deportivo' | 'cultural';
@@ -98,6 +129,7 @@ export interface FairEvent {
 export interface Raffle {
   id: string;
   fair_id: string;
+  expo_id?: string | null;
   stand_id: string | null;
   title: string;
   title_i18n: I18nMap;
@@ -110,11 +142,14 @@ export interface Raffle {
 
 export interface FairCatalog {
   fair: Fair;
+  fairs: Fair[];
+  expos: FairExpo[];
   plans: Plan[];
   venues: Venue[];
   stands: Stand[];
   events: FairEvent[];
   raffles: Raffle[];
+  news: FairNews[];
   cachedAt: string;
 }
 

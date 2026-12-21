@@ -1,9 +1,11 @@
 import {
   AlertTriangle,
+  BookmarkCheck,
   Building2,
   Calendar,
   Compass,
   Crown,
+  Globe,
   Menu,
   QrCode,
   RefreshCw,
@@ -27,6 +29,7 @@ interface HeaderAndDrawerProps {
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
   onNavigate: (tab: 'home' | 'expo' | 'agenda' | 'journey') => void;
+  onOpenFairs: () => void;
   onOpenAdmin: () => void;
   onOpenPlans: () => void;
   onOpenScan: () => void;
@@ -42,6 +45,7 @@ export function HeaderAndDrawer({
   drawerOpen,
   setDrawerOpen,
   onNavigate,
+  onOpenFairs,
   onOpenAdmin,
   onOpenPlans,
   onOpenScan,
@@ -62,34 +66,48 @@ export function HeaderAndDrawer({
             <Menu className="h-5 w-5" />
           </button>
 
-          <div className="flex flex-col items-center text-center">
+          <button
+            type="button"
+            onClick={onOpenFairs}
+            className="flex flex-col items-center text-center active:scale-95"
+          >
             <span
               className="font-display text-xl font-black italic uppercase tracking-wide leading-none"
               style={{ color: fair.theme_secondary }}
             >
-              {fair.code}
+              {fair.code} ▾
             </span>
             <span className="mt-0.5 max-w-[140px] truncate text-[10px] font-bold uppercase tracking-widest text-slate-400">
               {fairTitle}
             </span>
-          </div>
+          </button>
 
-          {/* Language Pill Selector (ES / EN / FR) - Di Guiski style */}
-          <div className="flex items-center rounded-full bg-slate-100 p-1">
-            {(['es', 'en', 'fr'] as Language[]).map((code) => (
-              <button
-                key={code}
-                type="button"
-                onClick={() => onChangeLang(code)}
-                className={`rounded-full px-2 py-1 text-[10px] font-black uppercase transition ${
-                  lang === code
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {code}
-              </button>
-            ))}
+          <div className="flex items-center gap-1.5">
+            {/* Language Pill Selector (ES / EN / FR) */}
+            <div className="flex items-center rounded-full bg-slate-100 p-1">
+              {(['es', 'en', 'fr'] as Language[]).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => onChangeLang(code)}
+                  className={`rounded-full px-1.5 py-1 text-[10px] font-black uppercase transition ${
+                    lang === code
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('journey')}
+              aria-label={t.navJourney}
+              className="flex h-9 w-9 items-center justify-center rounded-2xl bg-slate-100 text-slate-800 transition active:scale-95"
+            >
+              <BookmarkCheck className="h-4 w-4" style={{ color: fair.theme_secondary }} />
+            </button>
           </div>
         </div>
 
@@ -128,7 +146,7 @@ export function HeaderAndDrawer({
             className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col justify-between bg-white p-6 shadow-2xl">
+          <aside className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col justify-between overflow-y-auto bg-white p-6 shadow-2xl">
             <div>
               <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                 <div className="flex items-center gap-3">
@@ -170,6 +188,17 @@ export function HeaderAndDrawer({
                   type="button"
                   onClick={() => {
                     setDrawerOpen(false);
+                    onOpenFairs();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-slate-100"
+                >
+                  <Globe className="h-4 w-4" style={{ color: fair.theme_secondary }} />
+                  {t.navFairs}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
                     onOpenScan();
                   }}
                   className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-slate-100"
@@ -198,6 +227,17 @@ export function HeaderAndDrawer({
                 >
                   <Calendar className="h-4 w-4" style={{ color: fair.theme_secondary }} />
                   {t.navAgenda}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigate('journey');
+                    setDrawerOpen(false);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-slate-100"
+                >
+                  <BookmarkCheck className="h-4 w-4" style={{ color: fair.theme_secondary }} />
+                  {t.navJourney}
                 </button>
                 <button
                   type="button"

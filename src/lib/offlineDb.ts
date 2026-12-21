@@ -1,4 +1,5 @@
 import type {
+  Fair,
   FairCatalog,
   Language,
   RaffleTicket,
@@ -12,7 +13,8 @@ import { isSupabaseConfigured, supabase } from './supabase';
 
 const VISITOR_UUID_KEY = 'diferia_visitor_uuid';
 const VISITOR_PROFILE_KEY = 'diferia_visitor_profile';
-const CATALOG_CACHE_KEY = 'diferia_catalog_cache_v1';
+const SELECTED_FAIR_KEY = 'diferia_selected_fair_id';
+const CATALOG_CACHE_PREFIX = 'diferia_catalog_cache_v2_';
 const DB_NAME = 'diferia_offline_db';
 const DB_VERSION = 1;
 
@@ -72,6 +74,14 @@ export function setVisitorPreferredLang(lang: Language): void {
   saveVisitorProfile({ ...profile, preferred_lang: lang });
 }
 
+export function getSelectedFairId(): string | null {
+  return localStorage.getItem(SELECTED_FAIR_KEY);
+}
+
+export function setSelectedFairId(fairId: string): void {
+  localStorage.setItem(SELECTED_FAIR_KEY, fairId);
+}
+
 function openIdb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -125,8 +135,9 @@ async function idbDelete(storeName: string, key: string): Promise<void> {
   });
 }
 
-export function getCachedCatalog(): FairCatalog {
-  const raw = localStorage.getItem(CATALOG_CACHE_KEY);
+export function getCachedCatalog(fairId?: string | null): FairCatalog {
+  const targetId = fairId || getSelectedFairId() || FISS_2027_SEED.fair.id;
+  const raw = localStorage.getItem(`${CATALOG_CACHE_PREFIX}${targetId}`);
   if (raw) {
     try {
       return JSON.parse(raw) as FairCatalog;
@@ -134,47 +145,84 @@ export function getCachedCatalog(): FairCatalog {
       // fallback to seed
     }
   }
-  localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(FISS_2027_SEED));
+
+  // Build clean fallback for non-FISS fairs from seed list
+  const seedFair = FISS_2027_SEED.fairs.find((f) => f.id === targetId);
+  if (seedFair && seedFair.id !== FISS_2027_SEED.fair.id) {
+    return {
+      ...FISS_2027_SEED,
+      fair: seedFair,
+      expos: [],
+      venues: [],
+      stands: [],
+      events: [],
+      raffles: [],
+      news: [],
+    };
+  }
+
+  localStorage.setItem(`${CATALOG_CACHE_PREFIX}${FISS_2027_SEED.fair.id}`, JSON.stringify(FISS_2027_SEED));
   return FISS_2027_SEED;
 }
 
-export async function refreshCatalogFromSupabase(): Promise<FairCatalog> {
-  const local = getCachedCatalog();
+export async function refreshCatalogFromSupabase(preferredFairId?: string | null): Promise<FairCatalog> {
+  const local = getCachedCatalog(preferredFairId);
   if (!isSupabaseConfigured || !supabase || !navigator.onLine) {
     return local;
   }
 
   try {
-    const [fairsRes, plansRes, venuesRes, standsRes, eventsRes, rafflesRes] = await Promise.all([
-      supabase.from('fairs').select('*').eq('is_active', true).limit(1).maybeSingle(),
+    const { data: fairsData } = await supabase
+      .from('fairs')
+      .select('*')
+      .eq('is_active', true)
+      .order('active_year', { ascending: false });
+
+    const allFairs: Fair[] = fairsData?.length ? fairsData : local.fairs;
+    const targetFairId = preferredFairId || getSelectedFairId();
+    const activeFair =
+      (targetFairId ? allFairs.find((f) => f.id === targetFairId) : null) || allFairs[0] || local.fair;
+
+    setSelectedFairId(activeFair.id);
+
+    const [plansRes, exposRes, venuesRes, standsRes, eventsRes, rafflesRes, newsRes] = await Promise.all([
       supabase.from('plans').select('*').order('sort_order'),
-      supabase.from('venues').select('*').order('sort_order'),
-      supabase.from('stands').select('*').eq('is_active', true),
-      supabase.from('events').select('*').order('starts_at'),
-      supabase.from('raffles').select('*').eq('is_active', true),
+      supabase.from('fairs_expos').select('*').eq('fair_id', activeFair.id).eq('is_active', true).order('sort_order'),
+      supabase.from('venues').select('*').eq('fair_id', activeFair.id).order('sort_order'),
+      supabase.from('stands').select('*').eq('fair_id', activeFair.id).eq('is_active', true),
+      supabase.from('events').select('*').eq('fair_id', activeFair.id).order('starts_at'),
+      supabase.from('raffles').select('*').eq('fair_id', activeFair.id).eq('is_active', true),
+      supabase.from('fair_news').select('*').eq('fair_id', activeFair.id).order('published_at', { ascending: false }),
     ]);
 
-    if (fairsRes.data) {
-      const plansById = new Map((plansRes.data || []).map((p) => [p.id, p]));
-      const updated: FairCatalog = {
-        fair: fairsRes.data,
-        plans: plansRes.data?.length ? plansRes.data : local.plans,
-        venues: venuesRes.data?.length ? venuesRes.data : local.venues,
-        stands: (standsRes.data || []).map((s) => ({
-          ...s,
-          plan_slug: plansById.get(s.plan_id)?.slug || 'bronce',
-        })),
-        events: eventsRes.data || local.events,
-        raffles: rafflesRes.data || local.raffles,
-        cachedAt: new Date().toISOString(),
-      };
-      localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(updated));
-      return updated;
-    }
+    const plans = plansRes.data?.length ? plansRes.data : local.plans;
+    const plansById = new Map(plans.map((p) => [p.id, p]));
+
+    const updated: FairCatalog = {
+      fair: activeFair,
+      fairs: allFairs,
+      expos: !exposRes.error && exposRes.data ? exposRes.data : activeFair.code === 'FISS2027' ? FISS_2027_SEED.expos : [],
+      plans,
+      venues: venuesRes.data || [],
+      stands: (standsRes.data || []).map((s) => ({
+        ...s,
+        plan_slug: plansById.get(s.plan_id)?.slug || 'bronce',
+      })),
+      events: eventsRes.data || [],
+      raffles: rafflesRes.data || [],
+      news: !newsRes.error && newsRes.data?.length
+        ? newsRes.data
+        : activeFair.code === 'FISS2027'
+        ? FISS_2027_SEED.news
+        : [],
+      cachedAt: new Date().toISOString(),
+    };
+
+    localStorage.setItem(`${CATALOG_CACHE_PREFIX}${activeFair.id}`, JSON.stringify(updated));
+    return updated;
   } catch {
-    // Keep offline cache silently when network degrades
+    return local;
   }
-  return local;
 }
 
 export async function queueLead(lead: StandLead): Promise<void> {
@@ -293,7 +341,6 @@ export async function flushSyncQueue(): Promise<number> {
         }
       }
     } catch {
-      // Stop on network drop and retry on next online event
       break;
     }
   }
@@ -301,9 +348,6 @@ export async function flushSyncQueue(): Promise<number> {
   return synced;
 }
 
-/**
- * Client-side image compression (< 400 KB) using HTML5 Canvas
- */
 export async function compressImageToDataUrl(file: File, maxBytes = 380 * 1024): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const maxDim = 1024;
