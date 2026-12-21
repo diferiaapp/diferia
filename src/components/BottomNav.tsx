@@ -3,8 +3,8 @@ import { TRANSLATIONS } from '../i18n/translations';
 import type { Language } from '../types';
 
 interface BottomNavProps {
-  activeTab: 'home' | 'expo' | 'agenda' | 'journey';
-  onChangeTab: (tab: 'home' | 'expo' | 'agenda' | 'journey') => void;
+  activeTab: 'home' | 'expo' | 'agenda' | 'journey' | 'aliados';
+  onChangeTab: (tab: 'home' | 'expo' | 'agenda' | 'journey' | 'aliados') => void;
   onOpenFairs: () => void;
   lang: Language;
   accentColor: string;

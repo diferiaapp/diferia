@@ -1,4 +1,5 @@
 import type {
+  EstadoVe,
   Fair,
   FairCatalog,
   Language,
@@ -14,7 +15,8 @@ import { isSupabaseConfigured, supabase } from './supabase';
 const VISITOR_UUID_KEY = 'diferia_visitor_uuid';
 const VISITOR_PROFILE_KEY = 'diferia_visitor_profile';
 const SELECTED_FAIR_KEY = 'diferia_selected_fair_id';
-const CATALOG_CACHE_PREFIX = 'diferia_catalog_cache_v2_';
+const CATALOG_CACHE_PREFIX = 'diferia_catalog_cache_v3_';
+const EXPO_JSON_PREFIX = 'diferia_expo_json_v1_';
 const DB_NAME = 'diferia_offline_db';
 const DB_VERSION = 1;
 
@@ -82,6 +84,46 @@ export function setSelectedFairId(fairId: string): void {
   localStorage.setItem(SELECTED_FAIR_KEY, fairId);
 }
 
+export function isExpoOfflineReady(expoId: string): boolean {
+  return Boolean(localStorage.getItem(`${EXPO_JSON_PREFIX}${expoId}`));
+}
+
+export async function downloadExpoOfflineJson(
+  fairId: string,
+  expoId: string,
+  fallbackCatalog: FairCatalog
+): Promise<{ standsCount: number; downloadedAt: string }> {
+  let stands = fallbackCatalog.stands.filter((s) => s.expo_id === expoId);
+  let venues = fallbackCatalog.venues.filter((v) => v.expo_id === expoId);
+  let raffles = fallbackCatalog.raffles.filter((r) => r.expo_id === expoId);
+
+  if (isSupabaseConfigured && supabase && navigator.onLine) {
+    try {
+      const [sRes, vRes, rRes] = await Promise.all([
+        supabase.from('stands').select('*').eq('fair_id', fairId).eq('expo_id', expoId).eq('is_active', true),
+        supabase.from('venues').select('*').eq('fair_id', fairId).eq('expo_id', expoId).order('sort_order'),
+        supabase.from('raffles').select('*').eq('fair_id', fairId).eq('expo_id', expoId).eq('is_active', true),
+      ]);
+      if (sRes.data) stands = sRes.data;
+      if (vRes.data) venues = vRes.data;
+      if (rRes.data) raffles = rRes.data;
+    } catch {
+      // use local fallback
+    }
+  }
+
+  const payload = {
+    fairId,
+    expoId,
+    stands,
+    venues,
+    raffles,
+    downloadedAt: new Date().toISOString(),
+  };
+  localStorage.setItem(`${EXPO_JSON_PREFIX}${expoId}`, JSON.stringify(payload));
+  return { standsCount: stands.length, downloadedAt: payload.downloadedAt };
+}
+
 function openIdb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -146,7 +188,6 @@ export function getCachedCatalog(fairId?: string | null): FairCatalog {
     }
   }
 
-  // Build clean fallback for non-FISS fairs from seed list
   const seedFair = FISS_2027_SEED.fairs.find((f) => f.id === targetId);
   if (seedFair && seedFair.id !== FISS_2027_SEED.fair.id) {
     return {
@@ -158,6 +199,8 @@ export function getCachedCatalog(fairId?: string | null): FairCatalog {
       events: [],
       raffles: [],
       news: [],
+      aliados: [],
+      diGuiskiTrending: [],
     };
   }
 
@@ -172,20 +215,30 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
   }
 
   try {
-    const { data: fairsData } = await supabase
-      .from('fairs')
-      .select('*')
-      .eq('is_active', true)
-      .order('active_year', { ascending: false });
+    const [fairsRes, estadosRes] = await Promise.all([
+      supabase.from('fairs').select('*').eq('is_active', true).order('active_year', { ascending: false }),
+      supabase.from('estados_ve').select('*').order('name'),
+    ]);
 
-    const allFairs: Fair[] = fairsData?.length ? fairsData : local.fairs;
+    const allFairs: Fair[] = fairsRes.data?.length ? fairsRes.data : local.fairs;
+    const allEstados: EstadoVe[] = estadosRes.data || local.estados || [];
     const targetFairId = preferredFairId || getSelectedFairId();
     const activeFair =
       (targetFairId ? allFairs.find((f) => f.id === targetFairId) : null) || allFairs[0] || local.fair;
 
     setSelectedFairId(activeFair.id);
 
-    const [plansRes, exposRes, venuesRes, standsRes, eventsRes, rafflesRes, newsRes] = await Promise.all([
+    const [
+      plansRes,
+      exposRes,
+      venuesRes,
+      standsRes,
+      eventsRes,
+      rafflesRes,
+      newsRes,
+      aliadosRes,
+      trendingRes,
+    ] = await Promise.all([
       supabase.from('plans').select('*').order('sort_order'),
       supabase.from('fairs_expos').select('*').eq('fair_id', activeFair.id).eq('is_active', true).order('sort_order'),
       supabase.from('venues').select('*').eq('fair_id', activeFair.id).order('sort_order'),
@@ -193,6 +246,8 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
       supabase.from('events').select('*').eq('fair_id', activeFair.id).order('starts_at'),
       supabase.from('raffles').select('*').eq('fair_id', activeFair.id).eq('is_active', true),
       supabase.from('fair_news').select('*').eq('fair_id', activeFair.id).order('published_at', { ascending: false }),
+      supabase.from('fairs_aliados').select('*').eq('fair_id', activeFair.id).eq('is_active', true).order('is_featured', { ascending: false }),
+      supabase.from('fairs_diguiski_trending').select('*').eq('fair_id', activeFair.id).eq('is_active', true).order('sort_order'),
     ]);
 
     const plans = plansRes.data?.length ? plansRes.data : local.plans;
@@ -201,6 +256,7 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
     const updated: FairCatalog = {
       fair: activeFair,
       fairs: allFairs,
+      estados: allEstados,
       expos: !exposRes.error && exposRes.data ? exposRes.data : activeFair.code === 'FISS2027' ? FISS_2027_SEED.expos : [],
       plans,
       venues: venuesRes.data || [],
@@ -210,10 +266,16 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
       })),
       events: eventsRes.data || [],
       raffles: rafflesRes.data || [],
-      news: !newsRes.error && newsRes.data?.length
-        ? newsRes.data
+      news: !newsRes.error && newsRes.data ? newsRes.data : activeFair.code === 'FISS2027' ? FISS_2027_SEED.news : [],
+      aliados: !aliadosRes.error && aliadosRes.data
+        ? aliadosRes.data
         : activeFair.code === 'FISS2027'
-        ? FISS_2027_SEED.news
+        ? FISS_2027_SEED.aliados
+        : [],
+      diGuiskiTrending: !trendingRes.error && trendingRes.data
+        ? trendingRes.data
+        : activeFair.code === 'FISS2027'
+        ? FISS_2027_SEED.diGuiskiTrending
         : [],
       cachedAt: new Date().toISOString(),
     };

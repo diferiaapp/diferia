@@ -1,5 +1,5 @@
-const CACHE_NAME = 'di-feria-v1';
-const STATIC_ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
+const CACHE_NAME = 'di-feria-v2';
+const STATIC_ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/logo-diferia.jpg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -20,11 +20,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-
-  // Skip Supabase REST/Auth API calls from SW cache (handled by IndexedDB offline layer)
   if (url.hostname.includes('supabase.co')) return;
 
-  // Navigation requests (e.g., /?stand=STAND_104 or /fiss27?stand=STAND_104)
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -38,7 +35,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: Cache-First with network fallback & dynamic caching
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(request).then((cached) => {

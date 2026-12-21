@@ -2,50 +2,60 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Building2,
   Calendar,
+  CheckCircle2,
   ChevronRight,
-  Crown,
+  Download,
+  Handshake,
   Luggage,
   MapPin,
   MessageCircle,
+  Music,
   Newspaper,
   QrCode,
   Search,
   Sparkles,
-  Star,
+  Store,
   Ticket,
+  Trophy,
 } from 'lucide-react';
 import { AdminPortal } from './components/AdminPortal';
+import { AliadosView } from './components/AliadosView';
 import { BottomNav } from './components/BottomNav';
 import { FairsModal } from './components/FairsModal';
 import { HeaderAndDrawer } from './components/HeaderAndDrawer';
+import { NewsModal } from './components/NewsModal';
 import { PlansModal } from './components/PlansModal';
 import { StandDetailModal } from './components/StandDetailModal';
 import { TRANSLATIONS, pickI18n } from './i18n/translations';
 import {
+  downloadExpoOfflineJson,
   flushSyncQueue,
   getCachedCatalog,
   getLocalJourney,
   getVisitorProfile,
+  isExpoOfflineReady,
   queueStandScan,
   refreshCatalogFromSupabase,
   setSelectedFairId,
   setVisitorPreferredLang,
 } from './lib/offlineDb';
-import type {
-  Fair,
-  FairCatalog,
-  Language,
-  RaffleTicket,
-  Stand,
-  StandLead,
-  VisitorNote,
+import {
+  APP_LOGO_FALLBACK,
+  type Fair,
+  type FairCatalog,
+  type FairNews,
+  type Language,
+  type RaffleTicket,
+  type Stand,
+  type StandLead,
+  type VisitorNote,
 } from './types';
 
 export function App() {
   const [catalog, setCatalog] = useState<FairCatalog>(() => getCachedCatalog());
   const [lang, setLang] = useState<Language>(() => getVisitorProfile().preferred_lang || 'es');
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
-  const [activeTab, setActiveTab] = useState<'home' | 'expo' | 'agenda' | 'journey'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'expo' | 'agenda' | 'journey' | 'aliados'>('home');
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() =>
     window.location.pathname.startsWith('/admin')
   );
@@ -53,13 +63,14 @@ export function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [fairsOpen, setFairsOpen] = useState(false);
   const [plansOpen, setPlansOpen] = useState(false);
-  const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const [selectedStand, setSelectedStand] = useState<Stand | null>(null);
+  const [selectedNews, setSelectedNews] = useState<FairNews | null>(null);
 
   const [selectedExpoId, setSelectedExpoId] = useState<string>('all');
+  const [expoOfflineInfo, setExpoOfflineInfo] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVenueId, setSelectedVenueId] = useState<string>('all');
-  const [eventCategory, setEventCategory] = useState<'all' | 'artistico' | 'deportivo' | 'cultural'>('all');
+  const [eventCategory, setEventCategory] = useState<'all' | 'artes' | 'artistico' | 'deportivo' | 'cultural'>('all');
   const [manualStandCode, setManualStandCode] = useState('');
 
   const [journey, setJourney] = useState<{
@@ -92,20 +103,30 @@ export function App() {
     setSelectedFairId(chosen.id);
     setSelectedExpoId('all');
     setSelectedVenueId('all');
+    setExpoOfflineInfo(null);
     setCatalog(getCachedCatalog(chosen.id));
     const fresh = await refreshCatalogFromSupabase(chosen.id);
     setCatalog(fresh);
   }, []);
 
-  // Apply dynamic metaverse CSS variables per selected Fair
+  const handleActivateAndDownloadExpo = useCallback(
+    async (expoId: string) => {
+      setSelectedExpoId(expoId);
+      setSelectedVenueId('all');
+      const res = await downloadExpoOfflineJson(fair.id, expoId, catalog);
+      setExpoOfflineInfo(`${t.scanExpoReady} (${res.standsCount} stands)`);
+    },
+    [fair.id, catalog, t.scanExpoReady]
+  );
+
+  // Apply dynamic metaverse CSS variables (always ivory base #FAF8F5)
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('--metaverse-primary', fair.theme_primary);
     root.style.setProperty('--metaverse-secondary', fair.theme_secondary);
-    root.style.setProperty('--metaverse-base', fair.theme_base);
+    root.style.setProperty('--metaverse-base', '#FAF8F5');
   }, [fair]);
 
-  // Initial load: refresh from Supabase if online + handle ?stand= QR deep link
   useEffect(() => {
     void reloadJourney();
     void refreshCatalogFromSupabase().then((updated) => {
@@ -123,7 +144,6 @@ export function App() {
     });
   }, [handleOpenStand, reloadJourney]);
 
-  // Listen to online/offline events & auto-flush sync queue
   useEffect(() => {
     const onOnline = () => {
       setIsOnline(true);
@@ -162,11 +182,6 @@ export function App() {
     }
   };
 
-  const activeExpo = useMemo(
-    () => catalog.expos.find((ex) => ex.id === selectedExpoId) || null,
-    [catalog.expos, selectedExpoId]
-  );
-
   const visibleVenues = useMemo(() => {
     if (selectedExpoId === 'all') return catalog.venues;
     return catalog.venues.filter((v) => !v.expo_id || v.expo_id === selectedExpoId);
@@ -187,23 +202,26 @@ export function App() {
     });
   }, [catalog.stands, selectedExpoId, selectedVenueId, searchQuery]);
 
-  const featuredStands = useMemo(() => {
-    return catalog.stands.filter(
-      (s) => s.is_featured && (selectedExpoId === 'all' || s.expo_id === selectedExpoId)
-    );
-  }, [catalog.stands, selectedExpoId]);
-
   const filteredEvents = useMemo(() => {
-    return catalog.events.filter(
-      (ev) =>
-        (eventCategory === 'all' || ev.category === eventCategory) &&
-        (selectedExpoId === 'all' || !ev.expo_id || ev.expo_id === selectedExpoId)
-    );
+    return catalog.events.filter((ev) => {
+      const catOk =
+        eventCategory === 'all' ||
+        (eventCategory === 'artes'
+          ? ev.category === 'artistico' || ev.category === 'cultural'
+          : ev.category === eventCategory);
+      const expoOk = selectedExpoId === 'all' || !ev.expo_id || ev.expo_id === selectedExpoId;
+      return catOk && expoOk;
+    });
   }, [catalog.events, eventCategory, selectedExpoId]);
 
   const sortedNews = useMemo(() => {
     return [...catalog.news].sort((a, b) => b.published_at.localeCompare(a.published_at));
   }, [catalog.news]);
+
+  const activeExpo = useMemo(
+    () => catalog.expos.find((ex) => ex.id === selectedExpoId) || null,
+    [catalog.expos, selectedExpoId]
+  );
 
   const visitorProfile = getVisitorProfile();
   const backupWhatsappUrl = `https://wa.me/?text=${encodeURIComponent(
@@ -225,7 +243,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-white pb-28">
+    <div className="min-h-screen bg-[#FAF8F5] pb-28">
       <HeaderAndDrawer
         fair={fair}
         lang={lang}
@@ -252,206 +270,198 @@ export function App() {
       <main className="mx-auto max-w-md px-4 pt-4">
         {activeTab === 'home' && (
           <div className="space-y-6">
-            {/* Hero Card (100% focused on Fair & Expos) */}
-            <section
-              className="relative overflow-hidden rounded-[2.8rem] p-6 text-white shadow-2xl"
-              style={{
-                background: `linear-gradient(145deg, ${fair.theme_secondary} 0%, #1a2b4b 100%)`,
-              }}
-            >
-              <div className="flex items-center justify-between">
-                <span className="rounded-full bg-white/20 px-3 py-1 text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
-                  {fair.location_state} · {fair.active_year}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setHowItWorksOpen(true)}
-                  className="rounded-full border border-white/30 bg-white/20 px-3 py-1 text-[10px] font-black uppercase tracking-wider backdrop-blur-md active:scale-95"
-                >
-                  {t.howItWorks}
-                </button>
-              </div>
-
-              <h1 className="font-display mt-5 text-4xl font-black italic uppercase leading-[0.95] tracking-tight">
-                {pickI18n(fair.name, fair.name_i18n, lang)}
-              </h1>
-              <p className="mt-3 text-xs leading-relaxed text-white/85">
-                {pickI18n(fair.summary, fair.summary_i18n, lang)}
-              </p>
-
-              <div className="mt-5 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('expo')}
-                  className="rounded-2xl bg-white px-4 py-2.5 text-xs font-black uppercase tracking-wider text-slate-900 shadow-lg active:scale-95"
-                >
-                  {t.navExpo} ({filteredStands.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFairsOpen(true)}
-                  className="rounded-2xl border border-white/30 bg-white/15 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-md active:scale-95"
-                >
-                  {t.navFairs} ({catalog.fairs.length})
-                </button>
+            {/* 4. Hero Banner = Fair Poster (poster_url) with Logo Fallback, NO buttons/counters */}
+            <section className="relative overflow-hidden rounded-[2.8rem] border border-slate-200/80 bg-white shadow-xl">
+              <div className="relative aspect-[4/3] w-full bg-[#FAF8F5]">
+                <img
+                  src={fair.poster_url || APP_LOGO_FALLBACK}
+                  alt={pickI18n(fair.name, fair.name_i18n, lang)}
+                  onError={(e) => {
+                    e.currentTarget.src = APP_LOGO_FALLBACK;
+                  }}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                <div className="absolute bottom-4 left-5 right-5 text-white">
+                  <span className="rounded-full bg-white/25 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
+                    {fair.location_municipality}, {fair.location_state} · {fair.active_year}
+                  </span>
+                  <h1 className="font-display mt-1.5 text-3xl font-black italic uppercase leading-none">
+                    {pickI18n(fair.name, fair.name_i18n, lang)}
+                  </h1>
+                </div>
               </div>
             </section>
 
-            {/* Independent Expos Selector (fairs_expos) */}
-            {catalog.expos.length > 0 && (
-              <section>
-                <p className="px-1 text-[10px] font-black uppercase tracking-[0.25em] text-slate-400">
-                  {t.exposTitle}
-                </p>
-                <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedExpoId('all');
-                      setSelectedVenueId('all');
-                    }}
-                    className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-bold transition ${
-                      selectedExpoId === 'all'
-                        ? 'bg-slate-900 text-white shadow-sm'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {t.allExpos}
-                  </button>
-                  {catalog.expos.map((expo) => (
-                    <button
-                      key={expo.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedExpoId(expo.id);
-                        setSelectedVenueId('all');
-                      }}
-                      className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-bold transition ${
-                        selectedExpoId === expo.id
-                          ? 'text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-600'
-                      }`}
-                      style={
-                        selectedExpoId === expo.id
-                          ? { backgroundColor: fair.theme_secondary }
-                          : undefined
-                      }
-                    >
-                      {pickI18n(expo.name, expo.name_i18n, lang)}
-                    </button>
-                  ))}
+            {/* 5. Four Big Selector Buttons */}
+            <section className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setEventCategory('artes');
+                  setActiveTab('agenda');
+                }}
+                className="flex flex-col items-start justify-between rounded-[2rem] border border-slate-200/80 bg-white p-4 text-left shadow-sm transition hover:shadow-md active:scale-95"
+              >
+                <div
+                  className="flex h-11 w-11 items-center justify-center rounded-2xl text-white"
+                  style={{ backgroundColor: fair.theme_secondary }}
+                >
+                  <Music className="h-5 w-5" />
                 </div>
+                <span className="font-display mt-3 text-xl font-black italic uppercase leading-tight text-slate-900">
+                  {t.catArtsBtn}
+                </span>
+              </button>
 
-                {activeExpo && (
-                  <div className="mt-2.5 rounded-2xl border border-slate-100 bg-slate-50 p-3.5">
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
-                      <span>
-                        {t.organizerLabel}: {activeExpo.organizer_name}
-                      </span>
-                      <span>
-                        {activeExpo.start_date} → {activeExpo.end_date}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-slate-600">
-                      {pickI18n(activeExpo.summary, activeExpo.summary_i18n, lang)}
-                    </p>
-                  </div>
-                )}
-              </section>
-            )}
+              <button
+                type="button"
+                onClick={() => {
+                  setEventCategory('deportivo');
+                  setActiveTab('agenda');
+                }}
+                className="flex flex-col items-start justify-between rounded-[2rem] border border-slate-200/80 bg-white p-4 text-left shadow-sm transition hover:shadow-md active:scale-95"
+              >
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-900 text-white">
+                  <Trophy className="h-5 w-5 text-[#EDBBA4]" />
+                </div>
+                <span className="font-display mt-3 text-xl font-black italic uppercase leading-tight text-slate-900">
+                  {t.catSportsBtn}
+                </span>
+              </button>
 
-            {/* Fair News (Most Recent First) */}
-            {sortedNews.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('aliados')}
+                className="flex flex-col items-start justify-between rounded-[2rem] border border-slate-200/80 bg-white p-4 text-left shadow-sm transition hover:shadow-md active:scale-95"
+              >
+                <div
+                  className="flex h-11 w-11 items-center justify-center rounded-2xl text-slate-900"
+                  style={{ backgroundColor: fair.theme_primary }}
+                >
+                  <Handshake className="h-5 w-5" />
+                </div>
+                <span className="font-display mt-3 text-xl font-black italic uppercase leading-tight text-slate-900">
+                  {t.catAlliesBtn}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('expo')}
+                className="flex flex-col items-start justify-between rounded-[2rem] border border-slate-200/80 bg-white p-4 text-left shadow-sm transition hover:shadow-md active:scale-95"
+              >
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-600 text-white">
+                  <Store className="h-5 w-5" />
+                </div>
+                <span className="font-display mt-3 text-xl font-black italic uppercase leading-tight text-slate-900">
+                  {t.catExposBtn}
+                </span>
+              </button>
+            </section>
+
+            {/* 6. Di Guiski Trending Carousel (Filters, Frames, Printables) */}
+            {catalog.diGuiskiTrending.length > 0 && (
               <section>
                 <div className="flex items-end justify-between px-1">
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400">
-                      {t.newsSubtitle}
+                      {t.diGuiskiTrendingTag}
                     </p>
-                    <h2 className="font-display flex items-center gap-1.5 text-2xl font-black italic uppercase text-[#1a2b4b]">
-                      <Newspaper className="h-5 w-5" style={{ color: fair.theme_secondary }} />
-                      {t.newsTitle}
+                    <h2 className="font-display text-2xl font-black italic uppercase text-[#1a2b4b]">
+                      {t.diGuiskiTrendingTitle}
                     </h2>
                   </div>
+                  <a
+                    href={fair.di_guiski_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-0.5 text-xs font-bold text-[#B91F1C]"
+                  >
+                    Di Guiski ↗
+                  </a>
+                </div>
+
+                <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto pb-2">
+                  {catalog.diGuiskiTrending.map((item) => (
+                    <a
+                      key={item.id}
+                      href={item.di_guiski_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="relative flex h-44 w-36 shrink-0 flex-col justify-between overflow-hidden rounded-[2rem] border border-slate-200/80 bg-slate-900 p-3.5 text-white shadow-lg transition hover:scale-[1.02] active:scale-95"
+                    >
+                      <img
+                        src={item.image_url || APP_LOGO_FALLBACK}
+                        alt={item.title}
+                        onError={(e) => {
+                          e.currentTarget.src = APP_LOGO_FALLBACK;
+                        }}
+                        className="absolute inset-0 h-full w-full object-cover opacity-55"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/15" />
+                      <div className="relative z-10 flex items-center justify-between">
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[9px] font-black uppercase text-slate-900"
+                          style={{ backgroundColor: fair.theme_primary }}
+                        >
+                          {item.category}
+                        </span>
+                        <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
+                      </div>
+                      <p className="font-display relative z-10 text-lg font-black italic uppercase leading-tight">
+                        {pickI18n(item.title, item.title_i18n, lang)}
+                      </p>
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* 7. Fair News (Thumbnails + Click to Open Detail Modal) */}
+            {sortedNews.length > 0 && (
+              <section>
+                <div className="px-1">
+                  <p className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400">
+                    {t.newsSubtitle}
+                  </p>
+                  <h2 className="font-display flex items-center gap-1.5 text-2xl font-black italic uppercase text-[#1a2b4b]">
+                    <Newspaper className="h-5 w-5" style={{ color: fair.theme_secondary }} />
+                    {t.newsTitle}
+                  </h2>
                 </div>
                 <div className="mt-3 space-y-2.5">
                   {sortedNews.map((item) => (
-                    <article
-                      key={item.id}
-                      className="rounded-[1.8rem] border border-slate-100 bg-slate-50 p-4"
-                    >
-                      <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
-                        <span
-                          className="rounded-full px-2 py-0.5 text-white"
-                          style={{ backgroundColor: fair.theme_secondary }}
-                        >
-                          {item.news_type}
-                        </span>
-                        <span>
-                          {new Date(item.published_at).toLocaleDateString()} · {item.source}
-                        </span>
-                      </div>
-                      <h3 className="mt-2 text-sm font-extrabold leading-snug text-slate-900">
-                        {item.title}
-                      </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.summary}</p>
-                    </article>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Horizontal Carousel: Featured Exhibitors */}
-            {featuredStands.length > 0 && (
-              <section>
-                <div className="flex items-end justify-between px-1">
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400">
-                      {t.featuredStands}
-                    </p>
-                    <h2 className="font-display text-2xl font-black italic uppercase text-[#1a2b4b]">
-                      {t.recommendedToday}
-                    </h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('expo')}
-                    className="flex items-center gap-0.5 text-xs font-bold text-slate-500"
-                  >
-                    Ver todos <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="no-scrollbar mt-3 flex gap-3.5 overflow-x-auto pb-2">
-                  {featuredStands.map((stand) => (
                     <button
-                      key={stand.id}
+                      key={item.id}
                       type="button"
-                      onClick={() => handleOpenStand(stand)}
-                      className="relative flex h-56 w-44 shrink-0 flex-col justify-between overflow-hidden rounded-[2rem] bg-slate-900 p-4 text-left text-white shadow-xl transition hover:scale-[1.02] active:scale-95"
+                      onClick={() => setSelectedNews(item)}
+                      className="flex w-full items-center gap-3 rounded-[1.8rem] border border-slate-200/80 bg-white p-3.5 text-left shadow-xs transition hover:shadow-md active:scale-[0.99]"
                     >
-                      <div
-                        className="absolute inset-0 opacity-35"
-                        style={{
-                          background: `radial-gradient(circle at top right, ${fair.theme_primary}, transparent 70%)`,
+                      <img
+                        src={item.image_url || APP_LOGO_FALLBACK}
+                        alt={item.title}
+                        onError={(e) => {
+                          e.currentTarget.src = APP_LOGO_FALLBACK;
                         }}
+                        className="h-16 w-16 shrink-0 rounded-2xl border border-slate-100 bg-[#FAF8F5] object-cover"
                       />
-                      <div className="relative z-10 flex items-center justify-between">
-                        <span
-                          className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase text-slate-900"
-                          style={{ backgroundColor: fair.theme_primary }}
-                        >
-                          {stand.stand_number}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
+                          <span
+                            className="rounded-full px-2 py-0.5 text-white"
+                            style={{ backgroundColor: fair.theme_secondary }}
+                          >
+                            {item.news_type}
+                          </span>
+                          <span>{new Date(item.published_at).toLocaleDateString()}</span>
+                        </div>
+                        <h3 className="mt-1 line-clamp-2 text-xs font-extrabold leading-snug text-slate-900">
+                          {item.title}
+                        </h3>
+                        <span className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-bold text-slate-500">
+                          {t.readMore} <ChevronRight className="h-3 w-3" />
                         </span>
-                        <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                      </div>
-                      <div className="relative z-10">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-white/70">
-                          {stand.category}
-                        </p>
-                        <p className="font-display mt-1 text-xl font-black italic uppercase leading-tight">
-                          {stand.name}
-                        </p>
                       </div>
                     </button>
                   ))}
@@ -459,10 +469,10 @@ export function App() {
               </section>
             )}
 
-            {/* Dark Card: Scan Stand QR */}
+            {/* 8. Stand Scanner with Expoferia Activation & Offline JSON Download */}
             <section className="relative overflow-hidden rounded-[2rem] bg-slate-800 p-6 text-white shadow-xl">
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10">
                   <QrCode className="h-6 w-6 text-[#EDBBA4]" />
                 </div>
                 <div>
@@ -473,7 +483,55 @@ export function App() {
                 </div>
               </div>
 
-              <div className="mt-4 flex gap-2">
+              {catalog.expos.length > 0 && (
+                <div className="mt-4 rounded-2xl border border-white/15 bg-slate-900/60 p-3">
+                  {activeExpo ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-white">
+                          {pickI18n(activeExpo.name, activeExpo.name_i18n, lang)}
+                        </p>
+                        <p className="flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
+                          <CheckCircle2 className="h-3 w-3" />
+                          {expoOfflineInfo ||
+                            (isExpoOfflineReady(activeExpo.id)
+                              ? t.scanExpoReady
+                              : t.scanDownloadExpoJson)}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleActivateAndDownloadExpo(activeExpo.id)}
+                        className="flex shrink-0 items-center gap-1 rounded-xl bg-white/15 px-2.5 py-1.5 text-[10px] font-bold text-white active:scale-95"
+                      >
+                        <Download className="h-3 w-3" />
+                        JSON
+                      </button>
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="text-[11px] font-bold text-amber-300">
+                        {t.scanSelectExpoPrompt}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {catalog.expos.map((ex) => (
+                          <button
+                            key={ex.id}
+                            type="button"
+                            onClick={() => void handleActivateAndDownloadExpo(ex.id)}
+                            className="flex items-center gap-1 rounded-xl bg-white/15 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-white/25 active:scale-95"
+                          >
+                            <Download className="h-3 w-3 text-[#EDBBA4]" />
+                            {pickI18n(ex.name, ex.name_i18n, lang)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-3 flex gap-2">
                 <input
                   type="text"
                   value={manualStandCode}
@@ -491,44 +549,15 @@ export function App() {
               </div>
             </section>
 
-            {/* Plans Card */}
-            <section
-              className="rounded-[2rem] p-6 shadow-lg"
-              style={{ backgroundColor: `${fair.theme_primary}55` }}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <Crown className="h-4 w-4 text-[#B91F1C]" />
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-700">
-                      EXPOSITORES B2B / B2C
-                    </span>
-                  </div>
-                  <h3 className="font-display mt-1 text-2xl font-black italic uppercase text-slate-900">
-                    {t.plansCardTitle}
-                  </h3>
-                  <p className="mt-0.5 text-xs font-medium text-slate-700">{t.plansCardSubtitle}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPlansOpen(true)}
-                  className="shrink-0 rounded-2xl px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-md active:scale-95"
-                  style={{ backgroundColor: fair.theme_secondary }}
-                >
-                  {t.viewPlans}
-                </button>
-              </div>
-            </section>
-
-            {/* Small Occasional Banner for Travelfest +58 */}
+            {/* Occasional Travelfest +58 Banner */}
             <a
               href={fair.travelfest_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 transition hover:bg-slate-100 active:scale-[0.99]"
+              className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs transition hover:bg-slate-50 active:scale-[0.99]"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-slate-800 shadow-sm">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF8F5] text-slate-800">
                   <Luggage className="h-4 w-4" style={{ color: fair.theme_secondary }} />
                 </div>
                 <div>
@@ -544,10 +573,9 @@ export function App() {
         {activeTab === 'expo' && (
           <div className="space-y-4">
             <h2 className="font-display text-3xl font-black italic uppercase text-[#1a2b4b]">
-              {t.navExpo} & {t.venuesTitle}
+              {t.exposTitle} & {t.navExpo}
             </h2>
 
-            {/* Expo Filter */}
             {catalog.expos.length > 0 && (
               <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
                 <button
@@ -557,7 +585,7 @@ export function App() {
                     setSelectedVenueId('all');
                   }}
                   className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                    selectedExpoId === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+                    selectedExpoId === 'all' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 shadow-xs'
                   }`}
                 >
                   {t.allExpos}
@@ -566,18 +594,31 @@ export function App() {
                   <button
                     key={ex.id}
                     type="button"
-                    onClick={() => {
-                      setSelectedExpoId(ex.id);
-                      setSelectedVenueId('all');
-                    }}
+                    onClick={() => void handleActivateAndDownloadExpo(ex.id)}
                     className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                      selectedExpoId === ex.id ? 'text-white' : 'bg-slate-100 text-slate-600'
+                      selectedExpoId === ex.id ? 'text-white' : 'bg-white text-slate-600 shadow-xs'
                     }`}
                     style={selectedExpoId === ex.id ? { backgroundColor: fair.theme_secondary } : undefined}
                   >
                     {pickI18n(ex.name, ex.name_i18n, lang)}
                   </button>
                 ))}
+              </div>
+            )}
+
+            {activeExpo && (
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
+                <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
+                  <span>
+                    {t.organizerLabel}: {activeExpo.organizer_name}
+                  </span>
+                  <span>
+                    {activeExpo.start_date} → {activeExpo.end_date}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-slate-600">
+                  {pickI18n(activeExpo.summary, activeExpo.summary_i18n, lang)}
+                </p>
               </div>
             )}
 
@@ -588,7 +629,7 @@ export function App() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.searchPlaceholder}
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-xs font-medium outline-none focus:border-slate-900"
+                className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-xs font-medium outline-none focus:border-slate-900"
               />
             </div>
 
@@ -599,7 +640,7 @@ export function App() {
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
                   selectedVenueId === 'all'
                     ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-600'
+                    : 'bg-white text-slate-600 shadow-xs'
                 }`}
               >
                 {t.allVenues}
@@ -612,7 +653,7 @@ export function App() {
                   className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
                     selectedVenueId === v.id
                       ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-600'
+                      : 'bg-white text-slate-600 shadow-xs'
                   }`}
                 >
                   {pickI18n(v.name, v.name_i18n, lang)}
@@ -626,34 +667,52 @@ export function App() {
                   key={stand.id}
                   type="button"
                   onClick={() => handleOpenStand(stand)}
-                  className="flex w-full items-center justify-between rounded-[2rem] border border-slate-100 bg-white p-4 text-left shadow-sm transition hover:shadow-md active:scale-[0.99]"
+                  className="flex w-full items-center justify-between rounded-[2rem] border border-slate-200/70 bg-white p-4 text-left shadow-sm transition hover:shadow-md active:scale-[0.99]"
                 >
-                  <div className="pr-3">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase text-white"
-                        style={{ backgroundColor: fair.theme_secondary }}
-                      >
-                        {stand.stand_number}
-                      </span>
-                      <span className="text-[10px] font-bold uppercase text-slate-400">
-                        {stand.category}
-                      </span>
+                  <div className="flex items-center gap-3 pr-2">
+                    <img
+                      src={stand.logo_url || APP_LOGO_FALLBACK}
+                      alt={stand.name}
+                      onError={(e) => {
+                        e.currentTarget.src = APP_LOGO_FALLBACK;
+                      }}
+                      className="h-14 w-14 shrink-0 rounded-2xl border border-slate-100 bg-[#FAF8F5] object-cover"
+                    />
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase text-white"
+                          style={{ backgroundColor: fair.theme_secondary }}
+                        >
+                          {stand.stand_number}
+                        </span>
+                        <span className="text-[10px] font-bold uppercase text-slate-400">
+                          {stand.category}
+                        </span>
+                      </div>
+                      <p className="font-display mt-1 text-xl font-black italic uppercase text-slate-900">
+                        {stand.name}
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
+                        {pickI18n(stand.summary, stand.summary_i18n, lang)}
+                      </p>
                     </div>
-                    <p className="font-display mt-1 text-xl font-black italic uppercase text-slate-900">
-                      {stand.name}
-                    </p>
-                    <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
-                      {pickI18n(stand.summary, stand.summary_i18n, lang)}
-                    </p>
                   </div>
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FAF8F5] text-slate-700">
                     <Building2 className="h-5 w-5" />
                   </div>
                 </button>
               ))}
             </div>
           </div>
+        )}
+
+        {activeTab === 'aliados' && (
+          <AliadosView
+            aliados={catalog.aliados}
+            lang={lang}
+            accentColor={fair.theme_secondary}
+          />
         )}
 
         {activeTab === 'agenda' && (
@@ -666,7 +725,7 @@ export function App() {
               {(
                 [
                   { id: 'all', label: t.catAll },
-                  { id: 'artistico', label: t.catArtistico },
+                  { id: 'artes', label: t.catArtsBtn },
                   { id: 'deportivo', label: t.catDeportivo },
                   { id: 'cultural', label: t.catCultural },
                 ] as const
@@ -678,7 +737,7 @@ export function App() {
                   className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
                     eventCategory === cat.id
                       ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-600'
+                      : 'bg-white text-slate-600 shadow-xs'
                   }`}
                 >
                   {cat.label}
@@ -690,7 +749,7 @@ export function App() {
               {filteredEvents.map((ev) => (
                 <div
                   key={ev.id}
-                  className="rounded-[2rem] border border-slate-100 bg-white p-5 shadow-sm"
+                  className="rounded-[2rem] border border-slate-200/70 bg-white p-5 shadow-sm"
                 >
                   <div className="flex items-center justify-between">
                     <span
@@ -742,7 +801,7 @@ export function App() {
             {journey.leads.length === 0 &&
             journey.tickets.length === 0 &&
             journey.notes.length === 0 ? (
-              <div className="rounded-[2rem] border border-dashed border-slate-200 p-8 text-center text-xs font-medium text-slate-500">
+              <div className="rounded-[2rem] border border-dashed border-slate-300 bg-white p-8 text-center text-xs font-medium text-slate-500">
                 {t.emptyJourney}
               </div>
             ) : (
@@ -777,7 +836,7 @@ export function App() {
                     {journey.leads.map((ld) => (
                       <div
                         key={ld.client_event_id}
-                        className="rounded-2xl border border-slate-100 bg-slate-50 p-3.5"
+                        className="rounded-2xl border border-slate-200/70 bg-white p-3.5"
                       >
                         <p className="text-xs font-extrabold text-slate-900">{ld.stand_name}</p>
                         <p className="text-[11px] text-slate-500">
@@ -796,7 +855,7 @@ export function App() {
                     {journey.notes.map((nt) => (
                       <div
                         key={nt.client_event_id}
-                        className="rounded-2xl border border-slate-100 bg-white p-3.5 shadow-sm"
+                        className="rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-sm"
                       >
                         <p className="text-xs font-extrabold text-slate-900">{nt.stand_name}</p>
                         <p className="mt-1 text-xs text-slate-600">{nt.note_text}</p>
@@ -816,9 +875,10 @@ export function App() {
           </div>
         )}
 
-        {/* Footer (Di Guiski style) */}
-        <footer className="mt-10 pb-4 text-center opacity-60">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+        {/* Footer */}
+        <footer className="mt-10 pb-4 text-center opacity-70">
+          <p className="text-[11px] font-bold text-slate-600">{t.footerDesign}</p>
+          <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
             {t.footerRights}
           </p>
           <p className="mt-1 text-[10px] font-semibold text-slate-400">VE · USA · ES</p>
@@ -837,9 +897,17 @@ export function App() {
         open={fairsOpen}
         onClose={() => setFairsOpen(false)}
         fairs={catalog.fairs}
+        estados={catalog.estados}
         activeFairId={fair.id}
         onSelectFair={(chosen) => void handleSelectFair(chosen)}
         lang={lang}
+      />
+
+      <NewsModal
+        news={selectedNews}
+        lang={lang}
+        accentColor={fair.theme_secondary}
+        onClose={() => setSelectedNews(null)}
       />
 
       <StandDetailModal
@@ -858,30 +926,6 @@ export function App() {
         lang={lang}
         accentColor={fair.theme_secondary}
       />
-
-      {howItWorksOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-[2.5rem] bg-white p-6 text-center shadow-2xl">
-            <Sparkles className="mx-auto h-10 w-10 text-[#B91F1C]" />
-            <h3 className="font-display mt-3 text-2xl font-black italic uppercase text-slate-900">
-              {t.howItWorks}
-            </h3>
-            <ol className="mt-4 space-y-2.5 text-left text-xs font-medium text-slate-600">
-              <li>1. Escanea el QR de la feria o de cualquier stand en el pabellón.</li>
-              <li>2. Explora catálogos, deja tu contacto en 1 toque y participa en rifas incluso sin señal.</li>
-              <li>3. Respalda tu recorrido por WhatsApp y activa Di Guiski (AR) en los stands Gold.</li>
-            </ol>
-            <button
-              type="button"
-              onClick={() => setHowItWorksOpen(false)}
-              className="mt-5 w-full rounded-2xl py-3 text-xs font-black uppercase tracking-wider text-white"
-              style={{ backgroundColor: fair.theme_secondary }}
-            >
-              {t.close}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

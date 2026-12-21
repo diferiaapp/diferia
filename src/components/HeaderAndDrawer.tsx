@@ -11,13 +11,12 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
-  User,
   Wifi,
   WifiOff,
   X,
 } from 'lucide-react';
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
-import type { Fair, Language } from '../types';
+import { APP_LOGO_FALLBACK, type Fair, type Language } from '../types';
 
 interface HeaderAndDrawerProps {
   fair: Fair;
@@ -28,7 +27,7 @@ interface HeaderAndDrawerProps {
   onSyncNow: () => void;
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
-  onNavigate: (tab: 'home' | 'expo' | 'agenda' | 'journey') => void;
+  onNavigate: (tab: 'home' | 'expo' | 'agenda' | 'journey' | 'aliados') => void;
   onOpenFairs: () => void;
   onOpenAdmin: () => void;
   onOpenPlans: () => void;
@@ -55,16 +54,23 @@ export function HeaderAndDrawer({
 
   return (
     <>
-      <header className="sticky top-0 z-40 mx-auto w-full max-w-md border-b border-slate-100 bg-white/90 px-4 py-3 backdrop-blur-md">
+      <header className="sticky top-0 z-40 mx-auto w-full max-w-md border-b border-slate-200/70 bg-[#FAF8F5]/90 px-4 py-3 backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Menu"
-            className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-slate-800 transition active:scale-95"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Menu"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-slate-800 shadow-xs transition active:scale-95"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <img
+              src={APP_LOGO_FALLBACK}
+              alt={t.appName}
+              className="h-9 w-9 rounded-xl border border-slate-200 bg-white object-contain p-0.5"
+            />
+          </div>
 
           <button
             type="button"
@@ -77,14 +83,13 @@ export function HeaderAndDrawer({
             >
               {fair.code} ▾
             </span>
-            <span className="mt-0.5 max-w-[140px] truncate text-[10px] font-bold uppercase tracking-widest text-slate-400">
+            <span className="mt-0.5 max-w-[125px] truncate text-[10px] font-bold uppercase tracking-widest text-slate-400">
               {fairTitle}
             </span>
           </button>
 
           <div className="flex items-center gap-1.5">
-            {/* Language Pill Selector (ES / EN / FR) */}
-            <div className="flex items-center rounded-full bg-slate-100 p-1">
+            <div className="flex items-center rounded-full bg-white p-1 shadow-xs">
               {(['es', 'en', 'fr'] as Language[]).map((code) => (
                 <button
                   key={code}
@@ -92,7 +97,7 @@ export function HeaderAndDrawer({
                   onClick={() => onChangeLang(code)}
                   className={`rounded-full px-1.5 py-1 text-[10px] font-black uppercase transition ${
                     lang === code
-                      ? 'bg-white text-slate-900 shadow-sm'
+                      ? 'bg-slate-900 text-white shadow-sm'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
@@ -104,7 +109,7 @@ export function HeaderAndDrawer({
               type="button"
               onClick={() => onNavigate('journey')}
               aria-label={t.navJourney}
-              className="flex h-9 w-9 items-center justify-center rounded-2xl bg-slate-100 text-slate-800 transition active:scale-95"
+              className="flex h-9 w-9 items-center justify-center rounded-2xl bg-white text-slate-800 shadow-xs transition active:scale-95"
             >
               <BookmarkCheck className="h-4 w-4" style={{ color: fair.theme_secondary }} />
             </button>
@@ -112,7 +117,7 @@ export function HeaderAndDrawer({
         </div>
 
         {/* Connectivity & Offline Sync Pill */}
-        <div className="mt-2 flex items-center justify-between rounded-full bg-slate-50 px-3 py-1 text-[11px]">
+        <div className="mt-2 flex items-center justify-between rounded-full bg-white/80 px-3 py-1 text-[11px] shadow-2xs">
           <div className="flex items-center gap-1.5 font-semibold">
             {isOnline ? (
               <>
@@ -146,16 +151,15 @@ export function HeaderAndDrawer({
             className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col justify-between overflow-y-auto bg-white p-6 shadow-2xl">
+          <aside className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col justify-between overflow-y-auto bg-[#FAF8F5] p-6 shadow-2xl">
             <div>
-              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-center justify-between border-b border-slate-200/70 pb-4">
                 <div className="flex items-center gap-3">
-                  <div
-                    className="flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-md"
-                    style={{ backgroundColor: fair.theme_secondary }}
-                  >
-                    <User className="h-5 w-5" />
-                  </div>
+                  <img
+                    src={APP_LOGO_FALLBACK}
+                    alt={t.appName}
+                    className="h-12 w-12 rounded-2xl border border-slate-200 bg-white object-contain p-1 shadow-sm"
+                  />
                   <div>
                     <p className="font-display text-lg font-black italic uppercase text-slate-900">
                       {t.appName}
@@ -166,7 +170,7 @@ export function HeaderAndDrawer({
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  className="rounded-full bg-slate-100 p-2 text-slate-600"
+                  className="rounded-full bg-white p-2 text-slate-600 shadow-xs"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -179,7 +183,7 @@ export function HeaderAndDrawer({
                     onNavigate('home');
                     setDrawerOpen(false);
                   }}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-slate-100"
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-white"
                 >
                   <Compass className="h-4 w-4" style={{ color: fair.theme_secondary }} />
                   {t.navHome}
@@ -190,7 +194,7 @@ export function HeaderAndDrawer({
                     setDrawerOpen(false);
                     onOpenFairs();
                   }}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-slate-100"
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-white"
                 >
                   <Globe className="h-4 w-4" style={{ color: fair.theme_secondary }} />
                   {t.navFairs}
@@ -201,7 +205,7 @@ export function HeaderAndDrawer({
                     setDrawerOpen(false);
                     onOpenScan();
                   }}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-slate-100"
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-white"
                 >
                   <QrCode className="h-4 w-4" style={{ color: fair.theme_secondary }} />
                   {t.scanTitle}
@@ -212,7 +216,7 @@ export function HeaderAndDrawer({
                     onNavigate('expo');
                     setDrawerOpen(false);
                   }}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-slate-100"
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-white"
                 >
                   <Building2 className="h-4 w-4" style={{ color: fair.theme_secondary }} />
                   {t.navExpo}
@@ -223,7 +227,7 @@ export function HeaderAndDrawer({
                     onNavigate('agenda');
                     setDrawerOpen(false);
                   }}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-slate-100"
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-white"
                 >
                   <Calendar className="h-4 w-4" style={{ color: fair.theme_secondary }} />
                   {t.navAgenda}
@@ -234,7 +238,7 @@ export function HeaderAndDrawer({
                     onNavigate('journey');
                     setDrawerOpen(false);
                   }}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-slate-100"
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-white"
                 >
                   <BookmarkCheck className="h-4 w-4" style={{ color: fair.theme_secondary }} />
                   {t.navJourney}
@@ -245,7 +249,7 @@ export function HeaderAndDrawer({
                     setDrawerOpen(false);
                     onOpenPlans();
                   }}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-slate-100"
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-white"
                 >
                   <Crown className="h-4 w-4 text-amber-500" />
                   {t.plansCardTitle}
@@ -263,7 +267,7 @@ export function HeaderAndDrawer({
                 </button>
               </nav>
 
-              <div className="mt-6 space-y-2 border-t border-slate-100 pt-4">
+              <div className="mt-6 space-y-2 border-t border-slate-200/70 pt-4">
                 <a
                   href={fair.di_guiski_url}
                   target="_blank"
@@ -280,7 +284,7 @@ export function HeaderAndDrawer({
                   href={fair.travelfest_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-between rounded-2xl bg-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-800"
+                  className="flex items-center justify-between rounded-2xl bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800 shadow-2xs"
                 >
                   <span>{t.tourismLink}</span>
                   <span>↗</span>
@@ -302,8 +306,9 @@ export function HeaderAndDrawer({
               </div>
             </div>
 
-            <div className="border-t border-slate-100 pt-4 text-center text-[10px] font-semibold text-slate-400">
-              {t.footerRights}
+            <div className="border-t border-slate-200/70 pt-4 text-center text-[10px] font-semibold text-slate-400">
+              <p className="font-bold text-slate-500">{t.footerDesign}</p>
+              <p className="mt-0.5">{t.footerRights}</p>
             </div>
           </aside>
         </div>

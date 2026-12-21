@@ -4,6 +4,15 @@ export type I18nMap = Partial<Record<Language, string>>;
 
 export type PlanSlug = 'bronce' | 'silver' | 'gold';
 
+export const APP_LOGO_FALLBACK = '/logo-diferia.jpg';
+
+export interface EstadoVe {
+  id: string;
+  code: string;
+  name: string;
+  bandera_estado?: string | null;
+}
+
 export interface Plan {
   id: string;
   slug: PlanSlug;
@@ -31,6 +40,11 @@ export interface Fair {
   status: 'celebrada' | 'activa' | 'futura';
   location_state: string;
   location_municipality: string;
+  estado_id?: string | null;
+  municipio_id?: string | null;
+  edo_bandera?: string | null;
+  poster_url?: string | null;
+  logo_url?: string | null;
   organizer_name: string;
   theme_primary: string;
   theme_secondary: string;
@@ -53,6 +67,9 @@ export interface FairExpo {
   end_date: string;
   contact_info?: string;
   whatsapp?: string;
+  estado_id?: string | null;
+  municipio_id?: string | null;
+  edo_bandera?: string | null;
   sort_order: number;
 }
 
@@ -62,10 +79,47 @@ export interface FairNews {
   news_type: string;
   title: string;
   summary: string;
-  image_url?: string;
+  image_url?: string | null;
   published_at: string;
   source?: string;
-  external_url?: string;
+  external_url?: string | null;
+  estado_id?: string | null;
+  municipio_id?: string | null;
+  edo_bandera?: string | null;
+}
+
+export interface FairAliado {
+  id: string;
+  fair_id: string;
+  estado_id?: string | null;
+  municipio_id?: string | null;
+  edo_bandera?: string | null;
+  tipo: 'evento' | 'empresa' | 'producto' | 'servicio';
+  categoria: string;
+  nombre: string;
+  resumen: string;
+  resumen_i18n?: I18nMap;
+  logo_url?: string | null;
+  poster_url?: string | null;
+  whatsapp?: string | null;
+  telefono?: string | null;
+  email?: string | null;
+  red_social?: string | null;
+  direccion?: string | null;
+  horario?: string | null;
+  di_guiski_url?: string | null;
+  is_featured: boolean;
+}
+
+export interface DiGuiskiTrendingItem {
+  id: string;
+  fair_id: string;
+  title: string;
+  title_i18n: I18nMap;
+  category: 'filtro' | 'marco' | 'imprimible';
+  image_url?: string | null;
+  di_guiski_url: string;
+  sort_order: number;
 }
 
 export interface Venue {
@@ -101,6 +155,7 @@ export interface Stand {
   email?: string;
   social_1?: string;
   social_2?: string;
+  logo_url?: string | null;
   catalog_pdf_url?: string;
   catalog_highlights?: string;
   di_guiski_url?: string;
@@ -143,6 +198,7 @@ export interface Raffle {
 export interface FairCatalog {
   fair: Fair;
   fairs: Fair[];
+  estados: EstadoVe[];
   expos: FairExpo[];
   plans: Plan[];
   venues: Venue[];
@@ -150,6 +206,8 @@ export interface FairCatalog {
   events: FairEvent[];
   raffles: Raffle[];
   news: FairNews[];
+  aliados: FairAliado[];
+  diGuiskiTrending: DiGuiskiTrendingItem[];
   cachedAt: string;
 }
 
