@@ -38,6 +38,7 @@ export function SelfRegisterModal({
   const [email, setEmail] = useState('');
   const [social, setSocial] = useState('');
   const [address, setAddress] = useState('');
+  const [municipioId, setMunicipioId] = useState(catalog.fair.municipio_id || catalog.municipios[0]?.id || '');
   const [mapsUrl, setMapsUrl] = useState('');
   const [schedule, setSchedule] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -130,7 +131,7 @@ export function SelfRegisterModal({
           id: `local_aliado_${Date.now()}`,
           fair_id: catalog.fair.id,
           estado_id: catalog.fair.estado_id || null,
-          municipio_id: catalog.fair.municipio_id || null,
+          municipio_id: municipioId || catalog.fair.municipio_id || null,
           tipo: aliadoTipo,
           categoria: selectedCatObj?.name || 'Servicios',
           category_id: selectedCatObj?.id || null,
@@ -347,6 +348,20 @@ export function SelfRegisterModal({
 
             {mode === 'aliado' && (
               <>
+                {catalog.municipios.length > 0 && (
+                  <select
+                    value={municipioId}
+                    onChange={(e) => setMunicipioId(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800"
+                  >
+                    <option value="">Selecciona municipio ({catalog.fair.location_state})</option>
+                    {catalog.municipios.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <input
                   type="text"
                   value={address}

@@ -4,6 +4,7 @@ import type {
   FairCatalog,
   FavoriteStand,
   Language,
+  MunicipioVe,
   RaffleTicket,
   Stand,
   StandLead,
@@ -196,6 +197,7 @@ export function getCachedCatalog(fairId?: string | null): FairCatalog {
     return {
       ...FISS_2027_SEED,
       fair: seedFair,
+      municipios: [],
       categories: FISS_2027_SEED.categories,
       sponsors: [],
       expos: [],
@@ -237,6 +239,7 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
 
     const [
       plansRes,
+      municipiosRes,
       sponsorsRes,
       exposRes,
       venuesRes,
@@ -248,6 +251,9 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
       trendingRes,
     ] = await Promise.all([
       supabase.from('plans').select('*').order('sort_order'),
+      activeFair.estado_id
+        ? supabase.from('municipios_ve').select('*').eq('estado_id', activeFair.estado_id).order('name')
+        : Promise.resolve({ data: [] as MunicipioVe[], error: null }),
       supabase.from('sponsors').select('*').eq('fair_id', activeFair.id),
       supabase.from('fairs_expos').select('*').eq('fair_id', activeFair.id).eq('is_active', true).order('sort_order'),
       supabase.from('venues').select('*').eq('fair_id', activeFair.id).order('sort_order'),
@@ -266,6 +272,7 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
       fair: activeFair,
       fairs: allFairs,
       estados: allEstados,
+      municipios: !municipiosRes.error && municipiosRes.data?.length ? municipiosRes.data : local.municipios || [],
       categories: allCategories,
       sponsors: sponsorsRes.data || [],
       expos: !exposRes.error && exposRes.data ? exposRes.data : activeFair.code === 'FISS2027' ? FISS_2027_SEED.expos : [],

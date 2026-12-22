@@ -1,4 +1,4 @@
-import { Calendar, Compass, Globe, Store } from 'lucide-react';
+import { Compass, Globe, Handshake, Store } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n/translations';
 import type { Language } from '../types';
 
@@ -58,13 +58,13 @@ export function BottomNav({
 
         <button
           type="button"
-          onClick={() => onChangeTab('agenda')}
+          onClick={() => onChangeTab('aliados')}
           className={`flex flex-col items-center gap-1 rounded-2xl px-3 py-1 transition active:scale-95 ${
-            activeTab === 'agenda' ? 'bg-white/20 font-extrabold' : 'opacity-80 hover:opacity-100'
+            activeTab === 'aliados' ? 'bg-white/20 font-extrabold' : 'opacity-80 hover:opacity-100'
           }`}
         >
-          <Calendar className="h-5 w-5" />
-          <span className="text-[10px] tracking-wide">{t.navAgenda}</span>
+          <Handshake className="h-5 w-5" />
+          <span className="text-[10px] tracking-wide">{t.navAllies}</span>
         </button>
       </nav>
     </div>

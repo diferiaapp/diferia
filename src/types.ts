@@ -13,6 +13,14 @@ export interface EstadoVe {
   bandera_estado?: string | null;
 }
 
+export interface MunicipioVe {
+  id: string;
+  estado_id: string;
+  name: string;
+  bandera_municipio?: string | null;
+  escudo_municipio?: string | null;
+}
+
 export interface CategoriaProductoServicio {
   id: string;
   slug: string;
@@ -232,6 +240,7 @@ export interface FairCatalog {
   fair: Fair;
   fairs: Fair[];
   estados: EstadoVe[];
+  municipios: MunicipioVe[];
   categories: CategoriaProductoServicio[];
   sponsors: Sponsor[];
   expos: FairExpo[];

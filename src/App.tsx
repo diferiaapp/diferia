@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  BookmarkCheck,
   Building2,
   Calendar,
   CheckCircle2,
@@ -85,8 +86,7 @@ export function App() {
   const [selectedAliado, setSelectedAliado] = useState<FairAliado | null>(null);
   const [selectedNews, setSelectedNews] = useState<FairNews | null>(null);
 
-  const [selectedExpoId, setSelectedExpoId] = useState<string>('all');
-  const [selectedStandCatId, setSelectedStandCatId] = useState<string>('all');
+  const [selectedExpoId, setSelectedExpoId] = useState<string>('');
   const [expoOfflineInfo, setExpoOfflineInfo] = useState<string | null>(null);
   const [newsTypeFilter, setNewsTypeFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -123,7 +123,7 @@ export function App() {
 
   const handleSelectFair = useCallback(async (chosen: Fair) => {
     setSelectedFairId(chosen.id);
-    setSelectedExpoId('all');
+    setSelectedExpoId('');
     setSelectedVenueId('all');
     setNewsTypeFilter('all');
     setExpoOfflineInfo(null);
@@ -206,24 +206,16 @@ export function App() {
   };
 
   const visibleVenues = useMemo(() => {
-    if (selectedExpoId === 'all') return catalog.venues;
+    if (!selectedExpoId) return [];
     return catalog.venues.filter((v) => !v.expo_id || v.expo_id === selectedExpoId);
   }, [catalog.venues, selectedExpoId]);
 
-  const standCategories = useMemo(() => {
-    return catalog.categories.filter((c) => c.scope === 'stand' || c.scope === 'ambos');
-  }, [catalog.categories]);
-
   const filteredStands = useMemo(() => {
-    const activeCat = standCategories.find((c) => c.id === selectedStandCatId);
+    if (!selectedExpoId) return [];
     return catalog.stands
       .filter((s) => {
-        const matchesExpo = selectedExpoId === 'all' || s.expo_id === selectedExpoId;
+        const matchesExpo = s.expo_id === selectedExpoId;
         const matchesVenue = selectedVenueId === 'all' || s.venue_id === selectedVenueId;
-        const matchesCat =
-          selectedStandCatId === 'all' ||
-          s.category_id === selectedStandCatId ||
-          (activeCat && s.category.toLowerCase() === activeCat.name.toLowerCase());
         const q = searchQuery.toLowerCase();
         const matchesQuery =
           !q ||
@@ -231,7 +223,7 @@ export function App() {
           s.category.toLowerCase().includes(q) ||
           s.stand_number.toLowerCase().includes(q) ||
           s.summary.toLowerCase().includes(q);
-        return matchesExpo && matchesVenue && matchesCat && matchesQuery;
+        return matchesExpo && matchesVenue && matchesQuery;
       })
       .sort((a, b) =>
         (a.stand_number || '').localeCompare(b.stand_number || '', undefined, {
@@ -239,7 +231,7 @@ export function App() {
           sensitivity: 'base',
         })
       );
-  }, [catalog.stands, standCategories, selectedStandCatId, selectedExpoId, selectedVenueId, searchQuery]);
+  }, [catalog.stands, selectedExpoId, selectedVenueId, searchQuery]);
 
   const filteredEvents = useMemo(() => {
     return catalog.events.filter((ev) => {
@@ -248,7 +240,7 @@ export function App() {
         (eventCategory === 'artes'
           ? ev.category === 'artistico' || ev.category === 'cultural'
           : ev.category === eventCategory);
-      const expoOk = selectedExpoId === 'all' || !ev.expo_id || ev.expo_id === selectedExpoId;
+      const expoOk = !selectedExpoId || !ev.expo_id || ev.expo_id === selectedExpoId;
       return catOk && expoOk;
     });
   }, [catalog.events, eventCategory, selectedExpoId]);
@@ -660,6 +652,26 @@ export function App() {
               <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
             </button>
 
+            {/* Saved Favorites & Notes Banner */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('journey')}
+              className="flex w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-left shadow-2xs transition hover:bg-slate-50 active:scale-[0.99]"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                  <BookmarkCheck className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-extrabold text-slate-900">
+                    {t.journeyBannerTitle} ({journey.favorites.length + journey.notes.length})
+                  </p>
+                  <p className="text-[11px] text-slate-500">{t.journeyBannerSub}</p>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+            </button>
+
             {/* Occasional Travelfest +58 Banner */}
             <a
               href={fair.travelfest_url}
@@ -685,20 +697,31 @@ export function App() {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-3xl font-black italic uppercase text-[#1a2b4b]">
-                {t.exposTitle} & {t.navExpo}
+                {t.exposTitle}
               </h2>
-              <button
-                type="button"
-                onClick={() => setRegisterModal({ open: true, mode: 'stand' })}
-                className="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-[11px] font-black uppercase text-white shadow-sm active:scale-95"
-                style={{ backgroundColor: fair.theme_secondary }}
-              >
-                <PlusCircle className="h-3.5 w-3.5" />
-                + Stand
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('journey')}
+                  aria-label={t.navJourney}
+                  className="flex h-9 items-center gap-1 rounded-2xl border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 shadow-2xs active:scale-95"
+                >
+                  <BookmarkCheck className="h-3.5 w-3.5 text-amber-600" />
+                  <span>{journey.favorites.length + journey.notes.length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRegisterModal({ open: true, mode: 'stand' })}
+                  className="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-[11px] font-black uppercase text-white shadow-sm active:scale-95"
+                  style={{ backgroundColor: fair.theme_secondary }}
+                >
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  {t.registerYourStand}
+                </button>
+              </div>
             </div>
 
-            {/* Search Bar + Expo Dropdown (Clean UI without Expo pills) */}
+            {/* Search Bar + Expo Dropdown (No "Todas las Expos", must pick an Expo) */}
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
@@ -716,17 +739,17 @@ export function App() {
                   value={selectedExpoId}
                   onChange={(e) => {
                     const val = e.target.value;
-                    if (val === 'all') {
-                      setSelectedExpoId('all');
+                    if (!val) {
+                      setSelectedExpoId('');
                       setSelectedVenueId('all');
                     } else {
                       void handleActivateAndDownloadExpo(val);
                     }
                   }}
                   aria-label={t.exposTitle}
-                  className="max-w-[42%] rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-slate-900"
+                  className="max-w-[46%] rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-slate-900"
                 >
-                  <option value="all">{t.allExpos}</option>
+                  <option value="">{t.selectExpoPrompt}</option>
                   {catalog.expos.map((ex) => (
                     <option key={ex.id} value={ex.id}>
                       {pickI18n(ex.name, ex.name_i18n, lang)}
@@ -736,158 +759,130 @@ export function App() {
               )}
             </div>
 
-            {activeExpo && (
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
-                  <span>
-                    {t.organizerLabel}: {activeExpo.organizer_name}
-                  </span>
-                  <span>
-                    {activeExpo.start_date} → {activeExpo.end_date}
-                  </span>
+            {activeExpo ? (
+              <>
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
+                    <span>
+                      {t.organizerLabel}: {activeExpo.organizer_name}
+                    </span>
+                    <span>
+                      {activeExpo.start_date} → {activeExpo.end_date}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {pickI18n(activeExpo.summary, activeExpo.summary_i18n, lang)}
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-slate-600">
-                  {pickI18n(activeExpo.summary, activeExpo.summary_i18n, lang)}
-                </p>
-              </div>
-            )}
 
-            {/* Normalized Stand Categories Pills */}
-            {standCategories.length > 0 && (
-              <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                <button
-                  type="button"
-                  onClick={() => setSelectedStandCatId('all')}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                    selectedStandCatId === 'all'
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-white text-slate-600 shadow-xs'
-                  }`}
-                >
-                  {t.allCategories}
-                </button>
-                {standCategories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setSelectedStandCatId(cat.id)}
-                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                      selectedStandCatId === cat.id
-                        ? 'text-white'
-                        : 'bg-white text-slate-600 shadow-xs'
-                    }`}
-                    style={
-                      selectedStandCatId === cat.id
-                        ? { backgroundColor: fair.theme_secondary }
-                        : undefined
-                    }
-                  >
-                    {pickI18n(cat.name, cat.name_i18n, lang)}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-              <button
-                type="button"
-                onClick={() => setSelectedVenueId('all')}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                  selectedVenueId === 'all'
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-white text-slate-600 shadow-xs'
-                }`}
-              >
-                {t.allVenues}
-              </button>
-              {visibleVenues.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => setSelectedVenueId(v.id)}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                    selectedVenueId === v.id
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-white text-slate-600 shadow-xs'
-                  }`}
-                >
-                  {pickI18n(v.name, v.name_i18n, lang)}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-3">
-              {filteredStands.map((stand) => {
-                const isFav = journey.favorites.some((f) => f.stand_id === stand.id);
-                return (
-                  <div
-                    key={stand.id}
-                    className="flex w-full items-center justify-between rounded-[2rem] border border-slate-200/70 bg-white p-4 shadow-sm transition hover:shadow-md"
-                  >
+                {visibleVenues.length > 0 && (
+                  <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
                     <button
                       type="button"
-                      onClick={() => handleOpenStand(stand)}
-                      className="flex min-w-0 flex-1 items-center gap-3 pr-2 text-left active:scale-[0.99]"
+                      onClick={() => setSelectedVenueId('all')}
+                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                        selectedVenueId === 'all'
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-white text-slate-600 shadow-xs'
+                      }`}
                     >
-                      <img
-                        src={stand.logo_url || APP_LOGO_FALLBACK}
-                        alt={stand.name}
-                        onError={(e) => {
-                          e.currentTarget.src = APP_LOGO_FALLBACK;
-                        }}
-                        className="h-14 w-14 shrink-0 rounded-2xl border border-slate-100 bg-[#FAF8F5] object-cover"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase text-white"
-                            style={{ backgroundColor: fair.theme_secondary }}
-                          >
-                            {stand.stand_number}
-                          </span>
-                          {stand.approval_status === 'pendiente' && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-800">
-                              {t.pendingApprovalBadge}
-                            </span>
-                          )}
-                          <span className="text-[10px] font-bold uppercase text-slate-400">
-                            {stand.category}
-                          </span>
-                        </div>
-                        <p className="font-display mt-1 truncate text-xl font-black italic uppercase text-slate-900">
-                          {stand.name}
-                        </p>
-                        <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
-                          {pickI18n(stand.summary, stand.summary_i18n, lang)}
-                        </p>
-                      </div>
+                      {t.allVenues}
                     </button>
-                    <div className="flex shrink-0 flex-col items-center gap-1.5">
+                    {visibleVenues.map((v) => (
                       <button
+                        key={v.id}
                         type="button"
-                        onClick={() => {
-                          toggleFavoriteStand(stand);
-                          void reloadJourney();
-                        }}
-                        aria-label="Favorite"
-                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF8F5] text-slate-500 active:scale-95"
+                        onClick={() => setSelectedVenueId(v.id)}
+                        className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                          selectedVenueId === v.id
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white text-slate-600 shadow-xs'
+                        }`}
                       >
-                        <Star
-                          className={`h-4 w-4 ${isFav ? 'fill-yellow-400 text-yellow-500' : 'text-slate-400'}`}
-                        />
+                        {pickI18n(v.name, v.name_i18n, lang)}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenStand(stand)}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF8F5] text-slate-700"
-                      >
-                        <Building2 className="h-4 w-4" />
-                      </button>
-                    </div>
+                    ))}
                   </div>
-                );
-              })}
-            </div>
+                )}
+
+                <div className="space-y-3">
+                  {filteredStands.map((stand) => {
+                    const isFav = journey.favorites.some((f) => f.stand_id === stand.id);
+                    return (
+                      <div
+                        key={stand.id}
+                        className="flex w-full items-center justify-between rounded-[2rem] border border-slate-200/70 bg-white p-4 shadow-sm transition hover:shadow-md"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleOpenStand(stand)}
+                          className="flex min-w-0 flex-1 items-center gap-3 pr-2 text-left active:scale-[0.99]"
+                        >
+                          <img
+                            src={stand.logo_url || APP_LOGO_FALLBACK}
+                            alt={stand.name}
+                            onError={(e) => {
+                              e.currentTarget.src = APP_LOGO_FALLBACK;
+                            }}
+                            className="h-14 w-14 shrink-0 rounded-2xl border border-slate-100 bg-[#FAF8F5] object-cover"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase text-white"
+                                style={{ backgroundColor: fair.theme_secondary }}
+                              >
+                                {stand.stand_number}
+                              </span>
+                              {stand.approval_status === 'pendiente' && (
+                                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-black uppercase text-red-700">
+                                  {t.pendingApprovalBadge}
+                                </span>
+                              )}
+                              <span className="text-[10px] font-bold uppercase text-slate-400">
+                                {stand.category}
+                              </span>
+                            </div>
+                            <p className="font-display mt-1 truncate text-xl font-black italic uppercase text-slate-900">
+                              {stand.name}
+                            </p>
+                            <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
+                              {pickI18n(stand.summary, stand.summary_i18n, lang)}
+                            </p>
+                          </div>
+                        </button>
+                        <div className="flex shrink-0 flex-col items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              toggleFavoriteStand(stand);
+                              void reloadJourney();
+                            }}
+                            aria-label="Favorite"
+                            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF8F5] text-slate-500 active:scale-95"
+                          >
+                            <Star
+                              className={`h-4 w-4 ${isFav ? 'fill-yellow-400 text-yellow-500' : 'text-slate-400'}`}
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenStand(stand)}
+                            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF8F5] text-slate-700"
+                          >
+                            <Building2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="rounded-[2rem] border border-dashed border-slate-300 bg-white p-8 text-center text-xs font-semibold text-slate-500">
+                {t.selectExpoEmptyHint}
+              </div>
+            )}
           </div>
         )}
 
@@ -895,6 +890,7 @@ export function App() {
           <AliadosView
             aliados={catalog.aliados}
             categories={catalog.categories}
+            municipios={catalog.municipios}
             plans={catalog.plans}
             sponsors={catalog.sponsors}
             fair={fair}
@@ -1039,18 +1035,25 @@ export function App() {
                     <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">
                       {t.myFavorites} ({journey.favorites.length})
                     </h3>
-                    {journey.favorites.map((fav) => (
-                      <div
-                        key={fav.stand_id}
-                        className="flex items-center justify-between rounded-2xl border border-slate-200/70 bg-white p-3.5"
-                      >
-                        <div>
-                          <p className="text-xs font-extrabold text-slate-900">{fav.stand_name}</p>
-                          <p className="text-[11px] font-bold text-slate-400">{fav.stand_number}</p>
-                        </div>
-                        <Star className="h-4 w-4 fill-yellow-400 text-yellow-500" />
-                      </div>
-                    ))}
+                    {journey.favorites.map((fav) => {
+                      const match = catalog.stands.find((s) => s.id === fav.stand_id);
+                      return (
+                        <button
+                          key={fav.stand_id}
+                          type="button"
+                          onClick={() => {
+                            if (match) handleOpenStand(match);
+                          }}
+                          className="flex w-full items-center justify-between rounded-2xl border border-slate-200/70 bg-white p-3.5 text-left transition hover:shadow-sm active:scale-[0.99]"
+                        >
+                          <div>
+                            <p className="text-xs font-extrabold text-slate-900">{fav.stand_name}</p>
+                            <p className="text-[11px] font-bold text-slate-400">{fav.stand_number}</p>
+                          </div>
+                          <Star className="h-4 w-4 fill-yellow-400 text-yellow-500" />
+                        </button>
+                      );
+                    })}
                   </section>
                 )}
                 {journey.tickets.length > 0 && (
@@ -1099,22 +1102,29 @@ export function App() {
                     <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">
                       {t.myNotes} ({journey.notes.length})
                     </h3>
-                    {journey.notes.map((nt) => (
-                      <div
-                        key={nt.client_event_id}
-                        className="rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-sm"
-                      >
-                        <p className="text-xs font-extrabold text-slate-900">{nt.stand_name}</p>
-                        <p className="mt-1 text-xs text-slate-600">{nt.note_text}</p>
-                        {nt.photo_data_url && (
-                          <img
-                            src={nt.photo_data_url}
-                            alt="Note"
-                            className="mt-2 h-32 w-full rounded-xl object-cover"
-                          />
-                        )}
-                      </div>
-                    ))}
+                    {journey.notes.map((nt) => {
+                      const match = catalog.stands.find((s) => s.id === nt.stand_id);
+                      return (
+                        <button
+                          key={nt.client_event_id}
+                          type="button"
+                          onClick={() => {
+                            if (match) handleOpenStand(match);
+                          }}
+                          className="w-full rounded-2xl border border-slate-200/70 bg-white p-3.5 text-left shadow-sm transition hover:shadow-md active:scale-[0.99]"
+                        >
+                          <p className="text-xs font-extrabold text-slate-900">{nt.stand_name}</p>
+                          <p className="mt-1 text-xs text-slate-600">{nt.note_text}</p>
+                          {nt.photo_data_url && (
+                            <img
+                              src={nt.photo_data_url}
+                              alt="Note"
+                              className="mt-2 h-32 w-full rounded-xl object-cover"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
                   </section>
                 )}
               </>

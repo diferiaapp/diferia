@@ -7,6 +7,7 @@ import {
   type Fair,
   type FairAliado,
   type Language,
+  type MunicipioVe,
   type Plan,
   type Sponsor,
 } from '../types';
@@ -15,6 +16,7 @@ import { buildGoogleMapsUrl } from './AliadoDetailModal';
 interface AliadosViewProps {
   aliados: FairAliado[];
   categories: CategoriaProductoServicio[];
+  municipios: MunicipioVe[];
   plans: Plan[];
   sponsors: Sponsor[];
   fair: Fair;
@@ -26,6 +28,7 @@ interface AliadosViewProps {
 export function AliadosView({
   aliados,
   categories,
+  municipios,
   plans,
   sponsors,
   fair,
@@ -35,11 +38,18 @@ export function AliadosView({
 }: AliadosViewProps) {
   const t = TRANSLATIONS[lang];
   const [selectedCatId, setSelectedCatId] = useState<string>('all');
+  const [selectedMunicipioId, setSelectedMunicipioId] = useState<string>('all');
   const [query, setQuery] = useState('');
 
   const aliadoCategories = useMemo(() => {
     return categories.filter((c) => c.scope === 'aliado' || c.scope === 'ambos');
   }, [categories]);
+
+  // Only municipalities that actually have registered aliados in this fair
+  const activeMunicipios = useMemo(() => {
+    const munIds = new Set(aliados.map((a) => a.municipio_id).filter(Boolean) as string[]);
+    return municipios.filter((m) => munIds.has(m.id));
+  }, [aliados, municipios]);
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase();
@@ -49,14 +59,15 @@ export function AliadosView({
         selectedCatId === 'all' ||
         a.category_id === selectedCatId ||
         (activeCat && a.categoria.toLowerCase() === activeCat.name.toLowerCase());
+      const munOk = selectedMunicipioId === 'all' || a.municipio_id === selectedMunicipioId;
       const qOk =
         !q ||
         a.nombre.toLowerCase().includes(q) ||
         a.categoria.toLowerCase().includes(q) ||
         a.resumen.toLowerCase().includes(q);
-      return catOk && qOk;
+      return catOk && munOk && qOk;
     });
-  }, [aliados, aliadoCategories, selectedCatId, query]);
+  }, [aliados, aliadoCategories, selectedCatId, selectedMunicipioId, query]);
 
   return (
     <div className="space-y-4">
@@ -74,50 +85,75 @@ export function AliadosView({
           style={{ backgroundColor: fair.theme_secondary }}
         >
           <PlusCircle className="h-3.5 w-3.5" />
-          + Aliado
+          {t.registerFreeBtn}
         </button>
       </div>
 
-      <div className="relative">
-        <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t.searchPlaceholder}
-          className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-xs font-medium outline-none focus:border-slate-900"
-        />
-      </div>
-
-      {/* Category Pills from normalized table */}
-      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-        <button
-          type="button"
-          onClick={() => setSelectedCatId('all')}
-          className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-            selectedCatId === 'all' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 shadow-xs'
-          }`}
+      {/* Search bar + Category dropdown on the same line */}
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-xs font-medium outline-none focus:border-slate-900"
+          />
+        </div>
+        <select
+          value={selectedCatId}
+          onChange={(e) => setSelectedCatId(e.target.value)}
+          className="max-w-[42%] rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-slate-900"
         >
-          {t.allCategories}
-        </button>
-        {aliadoCategories.map((cat) => (
-          <button
-            key={cat.id}
-            type="button"
-            onClick={() => setSelectedCatId(cat.id)}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-              selectedCatId === cat.id ? 'text-white' : 'bg-white text-slate-600 shadow-xs'
-            }`}
-            style={selectedCatId === cat.id ? { backgroundColor: fair.theme_secondary } : undefined}
-          >
-            {pickI18n(cat.name, cat.name_i18n, lang)}
-          </button>
-        ))}
+          <option value="all">{t.allCategories}</option>
+          {aliadoCategories.map((cat) => (
+            <option key={cat.id} value={cat.id}>
+              {pickI18n(cat.name, cat.name_i18n, lang)}
+            </option>
+          ))}
+        </select>
       </div>
+
+      {/* Municipality Pills (only municipalities where aliados exist) */}
+      {activeMunicipios.length > 0 && (
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => setSelectedMunicipioId('all')}
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+              selectedMunicipioId === 'all'
+                ? 'bg-slate-900 text-white'
+                : 'bg-white text-slate-600 shadow-xs'
+            }`}
+          >
+            {t.allMunicipalities}
+          </button>
+          {activeMunicipios.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setSelectedMunicipioId(m.id)}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                selectedMunicipioId === m.id
+                  ? 'text-white'
+                  : 'bg-white text-slate-600 shadow-xs'
+              }`}
+              style={
+                selectedMunicipioId === m.id
+                  ? { backgroundColor: fair.theme_secondary }
+                  : undefined
+              }
+            >
+              {m.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {filtered.length === 0 ? (
         <div className="rounded-[2rem] border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">
-          No hay aliados registrados en esta categoría aún.
+          No hay aliados registrados con este filtro aún.
         </div>
       ) : (
         <div className="space-y-3">
@@ -157,7 +193,7 @@ export function AliadosView({
                           {item.categoria}
                         </span>
                         {item.approval_status === 'pendiente' && (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-800">
+                          <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-black uppercase text-red-700">
                             {t.pendingApprovalBadge}
                           </span>
                         )}

@@ -1,24 +1,23 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import jsQR from 'jsqr';
 import {
+  AlertTriangle,
   Briefcase,
   Camera,
   CheckCircle2,
+  Lock,
   MessageCircle,
   QrCode,
-  Sparkles,
   Star,
-  Ticket,
   User,
   X,
 } from 'lucide-react';
-import { TRANSLATIONS, pickI18n } from '../i18n/translations';
+import { TRANSLATIONS } from '../i18n/translations';
 import {
   compressImageToDataUrl,
   getFavorites,
   getVisitorProfile,
   queueLead,
-  queueRaffleTicket,
   queueVisitorNote,
   toggleFavoriteStand,
 } from '../lib/offlineDb';
@@ -34,7 +33,7 @@ import {
 interface StandDetailModalProps {
   stand: Stand | null;
   allStands?: Stand[];
-  raffles: Raffle[];
+  raffles?: Raffle[];
   plans?: Plan[];
   sponsors?: Sponsor[];
   lang: Language;
@@ -47,7 +46,6 @@ interface StandDetailModalProps {
 export function StandDetailModal({
   stand,
   allStands = [],
-  raffles,
   plans = [],
   sponsors = [],
   lang,
@@ -64,7 +62,6 @@ export function StandDetailModal({
   const [manualCode, setManualCode] = useState('');
 
   const [isFavorite, setIsFavorite] = useState(false);
-  const [issuedTicket, setIssuedTicket] = useState<string | null>(null);
   const [noteText, setNoteText] = useState('');
   const [notePhoto, setNotePhoto] = useState<string | undefined>(undefined);
   const [noteDone, setNoteDone] = useState(false);
@@ -81,7 +78,6 @@ export function StandDetailModal({
       setScannedRaw(null);
       setCameraActive(false);
       setCameraError(null);
-      setIssuedTicket(null);
       setNoteDone(false);
     }
   }, [stand]);
@@ -107,10 +103,19 @@ export function StandDetailModal({
   if (!stand) return null;
 
   const activeStand = scannedStand || stand;
-  const standRaffles = raffles.filter((r) => r.stand_id === activeStand.id && r.is_active);
+  const isPendingApproval = activeStand.approval_status === 'pendiente';
   const profile = getVisitorProfile();
 
+  const hasPersonalCard = Boolean(
+    profile.personal_card?.full_name?.trim() && profile.personal_card?.whatsapp?.trim()
+  );
+  const hasBusinessCard = Boolean(
+    profile.business_card?.full_name?.trim() && profile.business_card?.whatsapp?.trim()
+  );
+  const hasAnyCard = hasPersonalCard || hasBusinessCard;
+
   const resolveScannedCode = (rawValue: string) => {
+    if (isPendingApproval) return;
     const trimmed = rawValue.trim();
     if (!trimmed) return;
     let codeToFind = trimmed;
@@ -135,6 +140,7 @@ export function StandDetailModal({
   };
 
   const startCamera = async () => {
+    if (isPendingApproval) return;
     setCameraError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -184,18 +190,16 @@ export function StandDetailModal({
   };
 
   const handleSendCardWhatsApp = async (cardType: 'personal' | 'business') => {
-    const card =
-      cardType === 'business'
-        ? profile.business_card
-        : profile.personal_card;
+    const isCardReady = cardType === 'personal' ? hasPersonalCard : hasBusinessCard;
+    if (!isCardReady) return;
 
-    const senderName = card?.full_name || profile.full_name || 'Visitante ¡Di Feria!';
-    const senderWa = card?.whatsapp || profile.whatsapp || '';
-    const senderCompany = cardType === 'business' ? card?.company || profile.company : '';
-    const senderRole = cardType === 'business' ? card?.role : '';
-    const senderEmail = card?.email || '';
+    const card = cardType === 'business' ? profile.business_card! : profile.personal_card!;
+    const senderName = card.full_name.trim();
+    const senderWa = card.whatsapp.trim();
+    const senderCompany = cardType === 'business' ? card.company?.trim() : '';
+    const senderRole = cardType === 'business' ? card.role?.trim() : '';
+    const senderEmail = card.email?.trim() || '';
 
-    // Queue lead offline so exhibitor receives it even without signal
     await queueLead({
       client_event_id: `lead_${activeStand.id}_${profile.visitor_uuid}_${Date.now()}`,
       fair_id: activeStand.fair_id,
@@ -203,7 +207,7 @@ export function StandDetailModal({
       stand_name: activeStand.name,
       visitor_uuid: profile.visitor_uuid,
       visitor_name: senderName,
-      visitor_whatsapp: senderWa || 'WhatsApp Directo',
+      visitor_whatsapp: senderWa,
       visitor_company: senderCompany || undefined,
       lead_type: cardType === 'business' ? 'b2b' : 'b2c',
       created_at: new Date().toISOString(),
@@ -214,42 +218,13 @@ export function StandDetailModal({
       `Hola *${activeStand.name}* (Stand ${activeStand.stand_number}), te comparto mi ficha desde *¡Di Feria!*:`,
       `• Nombre: ${senderName}`,
       senderCompany ? `• Empresa: ${senderCompany}${senderRole ? ` (${senderRole})` : ''}` : null,
-      senderWa ? `• WhatsApp: ${senderWa}` : null,
+      `• WhatsApp: ${senderWa}`,
       senderEmail ? `• Email: ${senderEmail}` : null,
     ].filter(Boolean);
 
     const targetPhone = activeStand.whatsapp ? activeStand.whatsapp.replace(/\D/g, '') : '';
     const waUrl = `https://wa.me/${targetPhone}?text=${encodeURIComponent(lines.join('\n'))}`;
     window.open(waUrl, '_blank', 'noopener,noreferrer');
-  };
-
-  const handleJoinRaffle = async (raffle: Raffle) => {
-    const nameToUse =
-      profile.personal_card?.full_name ||
-      profile.business_card?.full_name ||
-      profile.full_name ||
-      'Visitante Ferial';
-    const waToUse =
-      profile.personal_card?.whatsapp ||
-      profile.business_card?.whatsapp ||
-      profile.whatsapp ||
-      'Por confirmar';
-    const code = `DF-${activeStand.stand_number.replace(/[^A-Z0-9]/gi, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    await queueRaffleTicket({
-      client_event_id: `tkt_${raffle.id}_${profile.visitor_uuid}_${Date.now()}`,
-      raffle_id: raffle.id,
-      raffle_title: pickI18n(raffle.title, raffle.title_i18n, lang),
-      stand_id: activeStand.id,
-      visitor_uuid: profile.visitor_uuid,
-      visitor_name: nameToUse,
-      visitor_whatsapp: waToUse,
-      ticket_code: code,
-      created_at: new Date().toISOString(),
-    });
-
-    setIssuedTicket(code);
-    onDataChanged();
   };
 
   const handlePhotoSelect = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -310,8 +285,8 @@ export function StandDetailModal({
                 >
                   {activeStand.stand_number}
                 </span>
-                {activeStand.approval_status === 'pendiente' && (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-800">
+                {isPendingApproval && (
+                  <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-black uppercase text-red-700">
                     {t.pendingApprovalBadge}
                   </span>
                 )}
@@ -346,17 +321,45 @@ export function StandDetailModal({
           </div>
         </div>
 
+        {/* Pending Approval Block Notice */}
+        {isPendingApproval && (
+          <div className="mt-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-xs font-bold text-red-700">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{t.standPendingBlocked}</span>
+          </div>
+        )}
+
+        {/* Attention Alert if Visitor has NO contact cards configured */}
+        {!hasAnyCard && (
+          <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-3.5">
+            <p className="flex items-start gap-2 text-xs font-bold text-amber-900">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <span>{t.cardsMissingAlert}</span>
+            </p>
+            {onOpenCards && (
+              <button
+                type="button"
+                onClick={onOpenCards}
+                className="mt-2.5 w-full rounded-xl bg-amber-600 py-2 text-[11px] font-black uppercase tracking-wider text-white active:scale-95"
+              >
+                {t.configureCardsBtn}
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Big QR Scanner Button (Before Scan) */}
         {!scannedStand && (
           <div className="mt-5 space-y-3">
             {!cameraActive ? (
               <button
                 type="button"
+                disabled={isPendingApproval}
                 onClick={() => void startCamera()}
-                className="flex w-full items-center justify-center gap-3 rounded-[2rem] py-5 text-sm font-black uppercase tracking-wider text-white shadow-xl transition active:scale-95"
-                style={{ backgroundColor: accentColor }}
+                className="flex w-full items-center justify-center gap-3 rounded-[2rem] py-5 text-sm font-black uppercase tracking-wider text-white shadow-xl transition active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
+                style={!isPendingApproval ? { backgroundColor: accentColor } : undefined}
               >
-                <QrCode className="h-6 w-6" />
+                {isPendingApproval ? <Lock className="h-6 w-6" /> : <QrCode className="h-6 w-6" />}
                 {t.scanStandQrBtn}
               </button>
             ) : (
@@ -379,30 +382,30 @@ export function StandDetailModal({
               </p>
             )}
 
-            {/* Quick fallback input in case camera is unavailable */}
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={manualCode}
-                onChange={(e) => setManualCode(e.target.value)}
-                placeholder={activeStand.code}
-                className="flex-1 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => resolveScannedCode(manualCode || activeStand.code)}
-                className="rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-black uppercase text-white active:scale-95"
-              >
-                {t.scanGo}
-              </button>
-            </div>
+            {!isPendingApproval && (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={manualCode}
+                  onChange={(e) => setManualCode(e.target.value)}
+                  placeholder={activeStand.code}
+                  className="flex-1 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => resolveScannedCode(manualCode || activeStand.code)}
+                  className="rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-black uppercase text-white active:scale-95"
+                >
+                  {t.scanGo}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
-        {/* After QR Scan: Preview + (A) WhatsApp Personal/Empresa + (B) Offline Note/Photo + Raffle + Di Guiski */}
+        {/* After QR Scan: Preview + (A) WhatsApp Personal/Empresa + (B) Offline Note/Photo */}
         {scannedStand && (
           <div className="mt-5 space-y-4">
-            {/* QR Read Preview */}
             <div className="rounded-[1.8rem] border border-emerald-200 bg-emerald-50 p-4">
               <div className="flex items-center gap-2 text-xs font-black uppercase text-emerald-800">
                 <CheckCircle2 className="h-4 w-4" />
@@ -413,7 +416,7 @@ export function StandDetailModal({
               </p>
             </div>
 
-            {/* A) Send Contact Card via WhatsApp */}
+            {/* A) Send Contact Card via WhatsApp (Blocked if respective card is missing) */}
             <div className="rounded-[2rem] border border-slate-200/80 bg-white p-4 shadow-xs">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-black uppercase tracking-wider text-slate-900">
@@ -425,27 +428,33 @@ export function StandDetailModal({
                     onClick={onOpenCards}
                     className="text-[11px] font-bold text-[#B91F1C] underline"
                   >
-                    Editar fichas
+                    {t.configureCardsBtn}
                   </button>
                 )}
               </div>
               <div className="mt-3 grid grid-cols-1 gap-2">
                 <button
                   type="button"
+                  disabled={!hasPersonalCard}
                   onClick={() => void handleSendCardWhatsApp('personal')}
-                  className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-sm active:scale-95"
+                  className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-sm active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
                 >
-                  <User className="h-4 w-4" />
+                  {!hasPersonalCard ? <Lock className="h-4 w-4" /> : <User className="h-4 w-4" />}
                   <MessageCircle className="h-4 w-4" />
                   {t.sendCardPersonal}
                 </button>
                 <button
                   type="button"
+                  disabled={!hasBusinessCard}
                   onClick={() => void handleSendCardWhatsApp('business')}
-                  className="flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-sm active:scale-95"
+                  className="flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-sm active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
                 >
-                  <Briefcase className="h-4 w-4 text-[#EDBBA4]" />
-                  <MessageCircle className="h-4 w-4 text-emerald-400" />
+                  {!hasBusinessCard ? (
+                    <Lock className="h-4 w-4" />
+                  ) : (
+                    <Briefcase className="h-4 w-4 text-[#EDBBA4]" />
+                  )}
+                  <MessageCircle className={`h-4 w-4 ${hasBusinessCard ? 'text-emerald-400' : ''}`} />
                   {t.sendCardBusiness}
                 </button>
               </div>
@@ -497,50 +506,6 @@ export function StandDetailModal({
                 <p className="mt-2 text-[11px] font-bold text-emerald-700">{t.noteSaved}</p>
               )}
             </div>
-
-            {/* Raffles (After QR Scan) */}
-            {standRaffles.length > 0 && (
-              <div className="rounded-[2rem] bg-[#EDBBA4]/30 p-4">
-                <p className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-900">
-                  <Ticket className="h-4 w-4 text-[#B91F1C]" />
-                  {t.rafflesTitle}
-                </p>
-                {standRaffles.map((r) => (
-                  <div key={r.id} className="mt-2 rounded-2xl bg-white p-3 shadow-sm">
-                    <p className="text-xs font-extrabold text-slate-900">
-                      {pickI18n(r.title, r.title_i18n, lang)}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500">{r.prize}</p>
-                    {issuedTicket ? (
-                      <p className="mt-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-black text-amber-800">
-                        {t.ticketIssued} {issuedTicket}
-                      </p>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => void handleJoinRaffle(r)}
-                        className="mt-2 w-full rounded-xl bg-slate-900 py-2 text-[11px] font-black uppercase tracking-wider text-white active:scale-95"
-                      >
-                        {t.joinRaffle}
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Di Guiski (After QR Scan) */}
-            {activeStand.di_guiski_url && (
-              <a
-                href={activeStand.di_guiski_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#B91F1C] to-rose-600 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg transition active:scale-95"
-              >
-                <Sparkles className="h-4 w-4" />
-                {t.diGuiskiAction}
-              </a>
-            )}
           </div>
         )}
 

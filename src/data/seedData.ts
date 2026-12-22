@@ -69,6 +69,11 @@ export const FISS_2027_SEED: FairCatalog = {
   fair: FISS_FAIR,
   fairs: [FISS_FAIR, CHINITA_FAIR],
   estados: [],
+  municipios: [
+    { id: 'mun-sc', estado_id: 'est-tachira', name: 'San Cristóbal' },
+    { id: 'mun-cardenas', estado_id: 'est-tachira', name: 'Cárdenas' },
+    { id: 'mun-junin', estado_id: 'est-tachira', name: 'Junín' },
+  ],
   categories: [
     { id: 'cat-hotel', slug: 'hotel', scope: 'aliado', name: 'Hotel', name_i18n: { es: 'Hotel', en: 'Hotel', fr: 'Hôtel' }, sort_order: 1 },
     { id: 'cat-restaurante', slug: 'restaurante', scope: 'aliado', name: 'Restaurante', name_i18n: { es: 'Restaurante', en: 'Restaurant', fr: 'Restaurant' }, sort_order: 2 },

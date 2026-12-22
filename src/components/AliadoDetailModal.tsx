@@ -87,7 +87,7 @@ export function AliadoDetailModal({
                   {aliado.categoria}
                 </span>
                 {aliado.approval_status === 'pendiente' && (
-                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-amber-800">
+                  <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-red-700">
                     {t.pendingApprovalBadge}
                   </span>
                 )}
