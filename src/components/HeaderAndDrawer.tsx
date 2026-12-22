@@ -6,6 +6,7 @@ import {
   Compass,
   Crown,
   Globe,
+  IdCard,
   Menu,
   PlusCircle,
   QrCode,
@@ -34,6 +35,7 @@ interface HeaderAndDrawerProps {
   onOpenPlans: () => void;
   onOpenScan: () => void;
   onOpenSelfRegister: () => void;
+  onOpenContactCards: () => void;
 }
 
 function LangFlag({ code }: { code: Language }) {
@@ -81,6 +83,7 @@ export function HeaderAndDrawer({
   onOpenPlans,
   onOpenScan,
   onOpenSelfRegister,
+  onOpenContactCards,
 }: HeaderAndDrawerProps) {
   const t = TRANSLATIONS[lang];
   const fairTitle = pickI18n(fair.name, fair.name_i18n, lang);
@@ -276,6 +279,17 @@ export function HeaderAndDrawer({
                 >
                   <BookmarkCheck className="h-4 w-4" style={{ color: fair.theme_secondary }} />
                   {t.navJourney}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    onOpenContactCards();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold text-slate-800 hover:bg-white"
+                >
+                  <IdCard className="h-4 w-4" style={{ color: fair.theme_secondary }} />
+                  {t.contactCardsMenu}
                 </button>
                 <button
                   type="button"

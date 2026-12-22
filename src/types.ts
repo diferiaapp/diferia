@@ -246,12 +246,31 @@ export interface FairCatalog {
   cachedAt: string;
 }
 
+export interface ContactCard {
+  full_name: string;
+  whatsapp: string;
+  email?: string;
+  company?: string;
+  role?: string;
+}
+
 export interface VisitorProfile {
   visitor_uuid: string;
   full_name: string;
   whatsapp: string;
   company?: string;
   preferred_lang: Language;
+  personal_card?: ContactCard;
+  business_card?: ContactCard;
+}
+
+export interface FavoriteStand {
+  stand_id: string;
+  fair_id: string;
+  expo_id?: string | null;
+  stand_name: string;
+  stand_number: string;
+  created_at: string;
 }
 
 export interface StandLead {
@@ -285,6 +304,7 @@ export interface RaffleTicket {
 export interface VisitorNote {
   client_event_id: string;
   fair_id: string;
+  expo_id?: string | null;
   stand_id: string;
   stand_name: string;
   visitor_uuid: string;

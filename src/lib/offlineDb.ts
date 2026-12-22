@@ -2,8 +2,10 @@ import type {
   EstadoVe,
   Fair,
   FairCatalog,
+  FavoriteStand,
   Language,
   RaffleTicket,
+  Stand,
   StandLead,
   SyncQueueItem,
   VisitorNote,
@@ -14,6 +16,7 @@ import { isSupabaseConfigured, supabase } from './supabase';
 
 const VISITOR_UUID_KEY = 'diferia_visitor_uuid';
 const VISITOR_PROFILE_KEY = 'diferia_visitor_profile';
+const FAVORITES_KEY = 'diferia_favorites_v1';
 const SELECTED_FAIR_KEY = 'diferia_selected_fair_id';
 const CATALOG_CACHE_PREFIX = 'diferia_catalog_cache_v3_';
 const EXPO_JSON_PREFIX = 'diferia_expo_json_v1_';
@@ -349,10 +352,57 @@ export async function queueStandScan(fairId: string, standId: string): Promise<v
   void flushSyncQueue();
 }
 
+export function getFavorites(): FavoriteStand[] {
+  const raw = localStorage.getItem(FAVORITES_KEY);
+  if (!raw) return [];
+  try {
+    return JSON.parse(raw) as FavoriteStand[];
+  } catch {
+    return [];
+  }
+}
+
+export function toggleFavoriteStand(stand: Stand): FavoriteStand[] {
+  const list = getFavorites();
+  const exists = list.some((f) => f.stand_id === stand.id);
+  const next = exists
+    ? list.filter((f) => f.stand_id !== stand.id)
+    : [
+        {
+          stand_id: stand.id,
+          fair_id: stand.fair_id,
+          expo_id: stand.expo_id || null,
+          stand_name: stand.name,
+          stand_number: stand.stand_number,
+          created_at: new Date().toISOString(),
+        },
+        ...list,
+      ];
+  localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
+  return next;
+}
+
+export async function clearExpoNotesAndFavorites(expoId: string): Promise<void> {
+  // Clear favorites for this expo
+  const favs = getFavorites();
+  const remainingFavs =
+    expoId === 'all' ? [] : favs.filter((f) => f.expo_id !== expoId);
+  localStorage.setItem(FAVORITES_KEY, JSON.stringify(remainingFavs));
+
+  // Clear local notes for this expo
+  const notes = await idbGetAll<VisitorNote>('notes');
+  for (const n of notes) {
+    if (expoId === 'all' || n.expo_id === expoId) {
+      await idbDelete('notes', n.client_event_id);
+    }
+  }
+}
+
 export async function getLocalJourney(): Promise<{
   leads: StandLead[];
   tickets: RaffleTicket[];
   notes: VisitorNote[];
+  favorites: FavoriteStand[];
   pendingCount: number;
 }> {
   const [leads, tickets, notes, queue] = await Promise.all([
@@ -365,6 +415,7 @@ export async function getLocalJourney(): Promise<{
     leads: leads.sort((a, b) => b.created_at.localeCompare(a.created_at)),
     tickets: tickets.sort((a, b) => b.created_at.localeCompare(a.created_at)),
     notes: notes.sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    favorites: getFavorites(),
     pendingCount: queue.length,
   };
 }
@@ -396,7 +447,7 @@ export async function flushSyncQueue(): Promise<number> {
           synced++;
         }
       } else if (item.type === 'note') {
-        const { stand_name: _sn, synced: _sy, photo_data_url, ...rest } = item.payload;
+        const { stand_name: _sn, synced: _sy, expo_id: _ex, photo_data_url, ...rest } = item.payload;
         const { error } = await supabase.from('visitor_notes').upsert(
           { ...rest, photo_url: photo_data_url || null },
           { onConflict: 'client_event_id' }
