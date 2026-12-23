@@ -1,4 +1,4 @@
-import { Compass, Globe, Handshake, Store } from 'lucide-react';
+import { Globe, Handshake, Home, Store } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n/translations';
 import type { Language } from '../types';
 
@@ -7,6 +7,7 @@ interface BottomNavProps {
   onChangeTab: (tab: 'home' | 'expo' | 'agenda' | 'journey' | 'aliados') => void;
   onOpenFairs: () => void;
   lang: Language;
+  primaryColor: string;
   accentColor: string;
 }
 
@@ -15,6 +16,7 @@ export function BottomNav({
   onChangeTab,
   onOpenFairs,
   lang,
+  primaryColor,
   accentColor,
 }: BottomNavProps) {
   const t = TRANSLATIONS[lang];
@@ -22,17 +24,17 @@ export function BottomNav({
   return (
     <div className="fixed bottom-4 left-0 right-0 z-40 mx-auto max-w-md px-4">
       <nav
-        className="flex items-center justify-around rounded-[2rem] px-2 py-2.5 text-white shadow-[0_10px_30px_rgba(0,0,0,0.35)]"
-        style={{ backgroundColor: accentColor }}
+        className="flex items-center justify-around rounded-[2rem] px-2 py-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.35)]"
+        style={{ backgroundColor: accentColor, color: primaryColor }}
       >
         <button
           type="button"
           onClick={() => onChangeTab('home')}
           className={`flex flex-col items-center gap-1 rounded-2xl px-3 py-1 transition active:scale-95 ${
-            activeTab === 'home' ? 'bg-white/20 font-extrabold' : 'opacity-80 hover:opacity-100'
+            activeTab === 'home' ? 'bg-white/20 font-extrabold' : 'opacity-85 hover:opacity-100'
           }`}
         >
-          <Compass className="h-5 w-5" />
+          <Home className="h-5 w-5" />
           <span className="text-[10px] tracking-wide">{t.navHome}</span>
         </button>
 
@@ -49,7 +51,7 @@ export function BottomNav({
           type="button"
           onClick={() => onChangeTab('expo')}
           className={`flex flex-col items-center gap-1 rounded-2xl px-3 py-1 transition active:scale-95 ${
-            activeTab === 'expo' ? 'bg-white/20 font-extrabold' : 'opacity-80 hover:opacity-100'
+            activeTab === 'expo' ? 'bg-white/20 font-extrabold' : 'opacity-85 hover:opacity-100'
           }`}
         >
           <Store className="h-5 w-5" />
@@ -60,7 +62,7 @@ export function BottomNav({
           type="button"
           onClick={() => onChangeTab('aliados')}
           className={`flex flex-col items-center gap-1 rounded-2xl px-3 py-1 transition active:scale-95 ${
-            activeTab === 'aliados' ? 'bg-white/20 font-extrabold' : 'opacity-80 hover:opacity-100'
+            activeTab === 'aliados' ? 'bg-white/20 font-extrabold' : 'opacity-85 hover:opacity-100'
           }`}
         >
           <Handshake className="h-5 w-5" />

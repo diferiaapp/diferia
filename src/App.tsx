@@ -3,18 +3,15 @@ import {
   BookmarkCheck,
   Building2,
   Calendar,
-  CheckCircle2,
   ChevronRight,
-  Download,
   Handshake,
   IdCard,
-  Luggage,
+  Lock,
   MapPin,
   MessageCircle,
   Music,
   Newspaper,
   PlusCircle,
-  QrCode,
   Search,
   Sparkles,
   Star,
@@ -28,11 +25,12 @@ import { AliadoDetailModal } from './components/AliadoDetailModal';
 import { AliadosView } from './components/AliadosView';
 import { BottomNav } from './components/BottomNav';
 import { ContactCardsModal } from './components/ContactCardsModal';
+import { EventDetailModal } from './components/EventDetailModal';
 import { FairsModal } from './components/FairsModal';
 import { HeaderAndDrawer } from './components/HeaderAndDrawer';
 import { NewsModal } from './components/NewsModal';
 import { PlansModal } from './components/PlansModal';
-import { SelfRegisterModal } from './components/SelfRegisterModal';
+import { SelfRegisterModal, type SelfRegisterMode } from './components/SelfRegisterModal';
 import { StandDetailModal } from './components/StandDetailModal';
 import { TRANSLATIONS, pickI18n } from './i18n/translations';
 import {
@@ -42,7 +40,6 @@ import {
   getCachedCatalog,
   getLocalJourney,
   getVisitorProfile,
-  isExpoOfflineReady,
   queueStandScan,
   refreshCatalogFromSupabase,
   setSelectedFairId,
@@ -54,6 +51,7 @@ import {
   type Fair,
   type FairAliado,
   type FairCatalog,
+  type FairEvent,
   type FairNews,
   type FavoriteStand,
   type Language,
@@ -78,21 +76,20 @@ export function App() {
   const [cardsOpen, setCardsOpen] = useState(false);
   const [clearExpoId, setClearExpoId] = useState<string>('all');
   const [clearedMsg, setClearedMsg] = useState(false);
-  const [registerModal, setRegisterModal] = useState<{ open: boolean; mode: 'stand' | 'aliado' }>({
+  const [registerModal, setRegisterModal] = useState<{ open: boolean; mode: SelfRegisterMode }>({
     open: false,
     mode: 'stand',
   });
   const [selectedStand, setSelectedStand] = useState<Stand | null>(null);
   const [selectedAliado, setSelectedAliado] = useState<FairAliado | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<FairEvent | null>(null);
   const [selectedNews, setSelectedNews] = useState<FairNews | null>(null);
 
   const [selectedExpoId, setSelectedExpoId] = useState<string>('');
-  const [expoOfflineInfo, setExpoOfflineInfo] = useState<string | null>(null);
   const [newsTypeFilter, setNewsTypeFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVenueId, setSelectedVenueId] = useState<string>('all');
   const [eventCategory, setEventCategory] = useState<'all' | 'artes' | 'artistico' | 'deportivo' | 'cultural'>('all');
-  const [manualStandCode, setManualStandCode] = useState('');
 
   const [journey, setJourney] = useState<{
     leads: StandLead[];
@@ -126,7 +123,6 @@ export function App() {
     setSelectedExpoId('');
     setSelectedVenueId('all');
     setNewsTypeFilter('all');
-    setExpoOfflineInfo(null);
     setCatalog(getCachedCatalog(chosen.id));
     const fresh = await refreshCatalogFromSupabase(chosen.id);
     setCatalog(fresh);
@@ -136,10 +132,9 @@ export function App() {
     async (expoId: string) => {
       setSelectedExpoId(expoId);
       setSelectedVenueId('all');
-      const res = await downloadExpoOfflineJson(fair.id, expoId, catalog);
-      setExpoOfflineInfo(`${t.scanExpoReady} (${res.standsCount} stands)`);
+      await downloadExpoOfflineJson(fair.id, expoId, catalog);
     },
-    [fair.id, catalog, t.scanExpoReady]
+    [fair.id, catalog]
   );
 
   // Apply dynamic metaverse CSS variables (always ivory base #FAF8F5)
@@ -190,19 +185,6 @@ export function App() {
   const handleSyncNow = async () => {
     await flushSyncQueue();
     await reloadJourney();
-  };
-
-  const handleManualScan = () => {
-    const code = manualStandCode.trim() || 'STAND_104';
-    const match = catalog.stands.find(
-      (s) =>
-        s.code.toLowerCase() === code.toLowerCase() ||
-        s.stand_number.toLowerCase() === code.toLowerCase()
-    );
-    if (match) {
-      handleOpenStand(match);
-      setManualStandCode('');
-    }
   };
 
   const visibleVenues = useMemo(() => {
@@ -258,6 +240,29 @@ export function App() {
     return sortedNews.filter((n) => n.news_type.toLowerCase() === newsTypeFilter.toLowerCase());
   }, [sortedNews, newsTypeFilter]);
 
+  const todaysOfficialEvents = useMemo(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const d = now.getDate();
+    return catalog.events.filter((ev) => {
+      if (!ev.es_oficial) return false;
+      const dt = new Date(ev.starts_at);
+      return dt.getFullYear() === y && dt.getMonth() === m && dt.getDate() === d;
+    });
+  }, [catalog.events]);
+
+  const todayDisplayLabel = useMemo(() => {
+    const now = new Date();
+    const locale = lang === 'en' ? 'en-US' : lang === 'fr' ? 'fr-FR' : 'es-VE';
+    const weekday = now.toLocaleDateString(locale, { weekday: 'long' });
+    const capitalized = weekday.charAt(0).toUpperCase() + weekday.slice(1);
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    return `${capitalized} ${dd}/${mm}/${yyyy}`;
+  }, [lang]);
+
   const activeExpo = useMemo(
     () => catalog.expos.find((ex) => ex.id === selectedExpoId) || null,
     [catalog.expos, selectedExpoId]
@@ -300,12 +305,10 @@ export function App() {
           setIsAdminRoute(true);
         }}
         onOpenPlans={() => setPlansOpen(true)}
-        onOpenSelfRegister={() => setRegisterModal({ open: true, mode: 'stand' })}
+        onOpenSelfRegister={(mode) => setRegisterModal({ open: true, mode })}
         onOpenContactCards={() => setCardsOpen(true)}
         onOpenScan={() => {
-          setActiveTab('home');
-          const first = filteredStands[0] || catalog.stands[0];
-          if (first) handleOpenStand(first);
+          setActiveTab('expo');
         }}
       />
 
@@ -401,7 +404,62 @@ export function App() {
               })}
             </section>
 
-            {/* Di Guiski Trending Carousel (Double size, clean title) */}
+            {/* 2. AGENDA OFICIAL del día (es_oficial === true) */}
+            <section className="rounded-[2rem] border border-slate-200/80 bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                    {t.officialAgendaTitle}
+                  </p>
+                  <h2 className="font-display text-xl font-black italic uppercase text-[#1a2b4b]">
+                    {t.todayWord} {todayDisplayLabel}
+                  </h2>
+                </div>
+                <Calendar className="h-5 w-5 shrink-0" style={{ color: fair.theme_secondary }} />
+              </div>
+
+              {todaysOfficialEvents.length === 0 ? (
+                <p className="mt-3 rounded-2xl bg-[#FAF8F5] px-3.5 py-3 text-xs font-semibold text-slate-500">
+                  {t.noOfficialEventsToday}
+                </p>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  {todaysOfficialEvents.map((ev) => (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => setSelectedEvent(ev)}
+                      className="flex w-full items-center justify-between rounded-2xl bg-[#FAF8F5] p-3 text-left transition hover:bg-slate-100 active:scale-[0.99]"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <span
+                          className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black uppercase"
+                          style={{
+                            backgroundColor: fair.theme_secondary,
+                            color: fair.theme_primary,
+                          }}
+                        >
+                          {ev.event_type}
+                        </span>
+                        <p className="mt-1 truncate text-xs font-extrabold text-slate-900">
+                          {pickI18n(ev.name, ev.name_i18n, lang)}
+                        </p>
+                        <p className="text-[11px] font-medium text-slate-500">
+                          {new Date(ev.starts_at).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}{' '}
+                          · {ev.location_detail}
+                        </p>
+                      </div>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Di Guiski Trending Carousel (Double size, theme_secondary bg + theme_primary text) */}
             {catalog.diGuiskiTrending.length > 0 && (
               <section>
                 <div className="flex items-center justify-between px-1">
@@ -438,8 +496,11 @@ export function App() {
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/10" />
                       <div className="relative z-10 flex items-center justify-between">
                         <span
-                          className="rounded-full border border-white/30 px-2.5 py-0.5 text-[10px] font-black uppercase text-slate-900 backdrop-blur-md"
-                          style={{ backgroundColor: fair.theme_primary }}
+                          className="rounded-full border border-white/25 px-2.5 py-0.5 text-[10px] font-black uppercase shadow-sm"
+                          style={{
+                            backgroundColor: fair.theme_secondary,
+                            color: fair.theme_primary,
+                          }}
                         >
                           {item.category}
                         </span>
@@ -453,6 +514,45 @@ export function App() {
                 </div>
               </section>
             )}
+
+            {/* 3. Turismo 360° · TRAVELFEST +58 {estado} (4:3 banner_turismo -> turismo_link) */}
+            <section>
+              <div className="px-1">
+                <p className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400">
+                  {t.tourismPreTitle}
+                </p>
+                <h2 className="font-display text-2xl font-black italic uppercase text-[#1a2b4b]">
+                  {t.tourismMainTitle} {fair.location_state}
+                </h2>
+              </div>
+              <a
+                href={fair.turismo_link || fair.travelfest_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2.5 block overflow-hidden rounded-[2rem] border border-slate-200/80 bg-white shadow-lg transition hover:scale-[1.01] active:scale-95"
+              >
+                <div className="relative aspect-[4/3] w-full bg-[#FAF8F5]">
+                  <img
+                    src={fair.banner_turismo || APP_LOGO_FALLBACK}
+                    alt={`${t.tourismMainTitle} ${fair.location_state}`}
+                    onError={(e) => {
+                      e.currentTarget.src = APP_LOGO_FALLBACK;
+                    }}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                  <span
+                    className="absolute bottom-3 right-3 rounded-full px-3 py-1 text-[10px] font-black uppercase shadow-md"
+                    style={{
+                      backgroundColor: fair.theme_secondary,
+                      color: fair.theme_primary,
+                    }}
+                  >
+                    TRAVELFEST +58 ↗
+                  </span>
+                </div>
+              </a>
+            </section>
 
             {/* Fair News with Topic Filter Pills + Detail Modal */}
             {sortedNews.length > 0 && (
@@ -492,7 +592,7 @@ export function App() {
                         }`}
                         style={
                           newsTypeFilter.toLowerCase() === nt.toLowerCase()
-                            ? { backgroundColor: fair.theme_secondary }
+                            ? { backgroundColor: fair.theme_secondary, color: fair.theme_primary }
                             : undefined
                         }
                       >
@@ -521,8 +621,11 @@ export function App() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
                           <span
-                            className="rounded-full px-2 py-0.5 text-white"
-                            style={{ backgroundColor: fair.theme_secondary }}
+                            className="rounded-full px-2 py-0.5"
+                            style={{
+                              backgroundColor: fair.theme_secondary,
+                              color: fair.theme_primary,
+                            }}
                           >
                             {item.news_type}
                           </span>
@@ -541,96 +644,6 @@ export function App() {
               </section>
             )}
 
-            {/* Festive Stand Scanner ("Directorio Ferial") */}
-            <section
-              className="relative overflow-hidden rounded-[2.2rem] border border-slate-200/80 p-6 shadow-xl"
-              style={{
-                background: `linear-gradient(135deg, ${fair.theme_primary}66 0%, #FFFFFF 55%, ${fair.theme_secondary}18 100%)`,
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-md"
-                  style={{ backgroundColor: fair.theme_secondary }}
-                >
-                  <QrCode className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="font-display text-2xl font-black italic uppercase leading-none text-slate-900">
-                    {t.scanTitle}
-                  </h3>
-                  <p className="mt-1 text-[11px] font-medium text-slate-600">{t.scanSubtitle}</p>
-                </div>
-              </div>
-
-              {catalog.expos.length > 0 && (
-                <div className="mt-4 rounded-2xl border border-slate-200/80 bg-white/85 p-3 backdrop-blur-sm">
-                  {activeExpo ? (
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-slate-900">
-                          {pickI18n(activeExpo.name, activeExpo.name_i18n, lang)}
-                        </p>
-                        <p className="flex items-center gap-1 text-[10px] font-bold text-emerald-700">
-                          <CheckCircle2 className="h-3 w-3" />
-                          {expoOfflineInfo ||
-                            (isExpoOfflineReady(activeExpo.id)
-                              ? t.scanExpoReady
-                              : t.scanDownloadExpoJson)}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleActivateAndDownloadExpo(activeExpo.id)}
-                        className="flex shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-black uppercase text-white shadow-xs active:scale-95"
-                        style={{ backgroundColor: fair.theme_secondary }}
-                      >
-                        <Download className="h-3 w-3" />
-                        Directorio
-                      </button>
-                    </div>
-                  ) : (
-                    <div>
-                      <p className="text-[11px] font-bold text-slate-700">
-                        {t.scanSelectExpoPrompt}
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {catalog.expos.map((ex) => (
-                          <button
-                            key={ex.id}
-                            type="button"
-                            onClick={() => void handleActivateAndDownloadExpo(ex.id)}
-                            className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-800 shadow-2xs hover:bg-slate-50 active:scale-95"
-                          >
-                            <Download className="h-3 w-3" style={{ color: fair.theme_secondary }} />
-                            {pickI18n(ex.name, ex.name_i18n, lang)}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="mt-3 flex gap-2">
-                <input
-                  type="text"
-                  value={manualStandCode}
-                  onChange={(e) => setManualStandCode(e.target.value)}
-                  placeholder={t.scanInputPlaceholder}
-                  className="flex-1 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900"
-                />
-                <button
-                  type="button"
-                  onClick={handleManualScan}
-                  className="rounded-2xl px-4 py-2.5 text-xs font-black uppercase text-white shadow-md active:scale-95"
-                  style={{ backgroundColor: fair.theme_secondary }}
-                >
-                  {t.scanGo}
-                </button>
-              </div>
-            </section>
-
             {/* Contact Cards Banner (Personal & Business) */}
             <button
               type="button"
@@ -639,8 +652,11 @@ export function App() {
             >
               <div className="flex items-center gap-3">
                 <div
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white"
-                  style={{ backgroundColor: fair.theme_secondary }}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                  style={{
+                    backgroundColor: fair.theme_secondary,
+                    color: fair.theme_primary,
+                  }}
                 >
                   <IdCard className="h-4 w-4" />
                 </div>
@@ -671,25 +687,6 @@ export function App() {
               </div>
               <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
             </button>
-
-            {/* Occasional Travelfest +58 Banner */}
-            <a
-              href={fair.travelfest_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs transition hover:bg-slate-50 active:scale-[0.99]"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF8F5] text-slate-800">
-                  <Luggage className="h-4 w-4" style={{ color: fair.theme_secondary }} />
-                </div>
-                <div>
-                  <p className="text-xs font-extrabold text-slate-900">{t.travelfestBannerTitle}</p>
-                  <p className="text-[11px] text-slate-500">{t.travelfestBannerSubtitle}</p>
-                </div>
-              </div>
-              <span className="text-xs font-black text-slate-400">↗</span>
-            </a>
           </div>
         )}
 
@@ -711,29 +708,28 @@ export function App() {
                 </button>
                 <button
                   type="button"
+                  disabled={fair.permite_autoregistro === false}
                   onClick={() => setRegisterModal({ open: true, mode: 'stand' })}
-                  className="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-[11px] font-black uppercase text-white shadow-sm active:scale-95"
-                  style={{ backgroundColor: fair.theme_secondary }}
+                  title={fair.permite_autoregistro === false ? t.autoregistroDisabled : undefined}
+                  className="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-[11px] font-black uppercase shadow-sm active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+                  style={
+                    fair.permite_autoregistro !== false
+                      ? { backgroundColor: fair.theme_secondary, color: fair.theme_primary }
+                      : undefined
+                  }
                 >
-                  <PlusCircle className="h-3.5 w-3.5" />
+                  {fair.permite_autoregistro === false ? (
+                    <Lock className="h-3.5 w-3.5" />
+                  ) : (
+                    <PlusCircle className="h-3.5 w-3.5" />
+                  )}
                   {t.registerYourStand}
                 </button>
               </div>
             </div>
 
-            {/* Search Bar + Expo Dropdown (No "Todas las Expos", must pick an Expo) */}
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.searchPlaceholder}
-                  className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-xs font-medium outline-none focus:border-slate-900"
-                />
-              </div>
-
+            {/* 9. Two separate lines: 1) Expoferia selection, 2) Optional search */}
+            <div className="space-y-2.5">
               {catalog.expos.length > 0 && (
                 <select
                   value={selectedExpoId}
@@ -747,7 +743,7 @@ export function App() {
                     }
                   }}
                   aria-label={t.exposTitle}
-                  className="max-w-[46%] rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-slate-900"
+                  className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-slate-900"
                 >
                   <option value="">{t.selectExpoPrompt}</option>
                   {catalog.expos.map((ex) => (
@@ -757,6 +753,17 @@ export function App() {
                   ))}
                 </select>
               )}
+
+              <div className="relative">
+                <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.searchPlaceholder}
+                  className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-xs font-medium outline-none focus:border-slate-900"
+                />
+              </div>
             </div>
 
             {activeExpo ? (
@@ -829,8 +836,11 @@ export function App() {
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
-                                className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase text-white"
-                                style={{ backgroundColor: fair.theme_secondary }}
+                                className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase"
+                                style={{
+                                  backgroundColor: fair.theme_secondary,
+                                  color: fair.theme_primary,
+                                }}
                               >
                                 {stand.stand_number}
                               </span>
@@ -902,9 +912,30 @@ export function App() {
 
         {activeTab === 'agenda' && (
           <div className="space-y-4">
-            <h2 className="font-display text-3xl font-black italic uppercase text-[#1a2b4b]">
-              {t.agendaTitle}
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-3xl font-black italic uppercase text-[#1a2b4b]">
+                {t.agendaTitle}
+              </h2>
+              <button
+                type="button"
+                disabled={fair.permite_autoregistro === false}
+                onClick={() => setRegisterModal({ open: true, mode: 'evento' })}
+                title={fair.permite_autoregistro === false ? t.autoregistroDisabled : undefined}
+                className="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-[11px] font-black uppercase shadow-sm active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+                style={
+                  fair.permite_autoregistro !== false
+                    ? { backgroundColor: fair.theme_secondary, color: fair.theme_primary }
+                    : undefined
+                }
+              >
+                {fair.permite_autoregistro === false ? (
+                  <Lock className="h-3.5 w-3.5" />
+                ) : (
+                  <PlusCircle className="h-3.5 w-3.5" />
+                )}
+                {t.registerYourEvent}
+              </button>
+            </div>
 
             <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
               {(
@@ -921,9 +952,14 @@ export function App() {
                   onClick={() => setEventCategory(cat.id)}
                   className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
                     eventCategory === cat.id
-                      ? 'bg-slate-900 text-white'
+                      ? ''
                       : 'bg-white text-slate-600 shadow-xs'
                   }`}
+                  style={
+                    eventCategory === cat.id
+                      ? { backgroundColor: fair.theme_secondary, color: fair.theme_primary }
+                      : undefined
+                  }
                 >
                   {cat.label}
                 </button>
@@ -932,17 +968,34 @@ export function App() {
 
             <div className="space-y-3">
               {filteredEvents.map((ev) => (
-                <div
+                <button
                   key={ev.id}
-                  className="rounded-[2rem] border border-slate-200/70 bg-white p-5 shadow-sm"
+                  type="button"
+                  onClick={() => setSelectedEvent(ev)}
+                  className="w-full rounded-[2rem] border border-slate-200/70 bg-white p-5 text-left shadow-sm transition hover:shadow-md active:scale-[0.99]"
                 >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase text-white"
-                      style={{ backgroundColor: fair.theme_secondary }}
-                    >
-                      {ev.event_type}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase"
+                        style={{
+                          backgroundColor: fair.theme_secondary,
+                          color: fair.theme_primary,
+                        }}
+                      >
+                        {ev.event_type}
+                      </span>
+                      {ev.es_oficial && (
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-800">
+                          {t.officialBadge}
+                        </span>
+                      )}
+                      {ev.approval_status === 'pendiente' && (
+                        <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-black uppercase text-red-700">
+                          {t.pendingApprovalBadge}
+                        </span>
+                      )}
+                    </div>
                     <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
                       <Calendar className="h-3.5 w-3.5" />
                       {new Date(ev.starts_at).toLocaleDateString()}
@@ -958,7 +1011,7 @@ export function App() {
                     <MapPin className="h-3.5 w-3.5 text-[#B91F1C]" />
                     {ev.location_detail}
                   </p>
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -1147,6 +1200,7 @@ export function App() {
         onChangeTab={setActiveTab}
         onOpenFairs={() => setFairsOpen(true)}
         lang={lang}
+        primaryColor={fair.theme_primary}
         accentColor={fair.theme_secondary}
       />
 
@@ -1167,6 +1221,13 @@ export function App() {
         onClose={() => setSelectedNews(null)}
       />
 
+      <EventDetailModal
+        event={selectedEvent}
+        fair={fair}
+        lang={lang}
+        onClose={() => setSelectedEvent(null)}
+      />
+
       <StandDetailModal
         stand={selectedStand}
         allStands={catalog.stands}
@@ -1174,6 +1235,7 @@ export function App() {
         plans={catalog.plans}
         sponsors={catalog.sponsors}
         lang={lang}
+        primaryColor={fair.theme_primary}
         accentColor={fair.theme_secondary}
         onClose={() => setSelectedStand(null)}
         onDataChanged={() => void reloadJourney()}
@@ -1198,7 +1260,7 @@ export function App() {
 
       <SelfRegisterModal
         open={registerModal.open}
-        initialMode={registerModal.mode}
+        mode={registerModal.mode}
         catalog={catalog}
         lang={lang}
         onClose={() => setRegisterModal((prev) => ({ ...prev, open: false }))}

@@ -81,8 +81,8 @@ export function AliadoDetailModal({
             <div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white"
-                  style={{ backgroundColor: fair.theme_secondary }}
+                  className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider"
+                  style={{ backgroundColor: fair.theme_secondary, color: fair.theme_primary }}
                 >
                   {aliado.categoria}
                 </span>
@@ -106,6 +106,17 @@ export function AliadoDetailModal({
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {aliado.imagen_referencial && (
+          <img
+            src={aliado.imagen_referencial}
+            alt={aliado.nombre}
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+            className="mt-4 h-44 w-full rounded-[1.8rem] border border-slate-200 bg-white object-cover shadow-xs"
+          />
+        )}
 
         <p className="mt-4 text-sm leading-relaxed text-slate-700">
           {pickI18n(aliado.resumen, aliado.resumen_i18n, lang)}

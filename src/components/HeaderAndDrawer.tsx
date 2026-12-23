@@ -7,6 +7,7 @@ import {
   Crown,
   Globe,
   IdCard,
+  Lock,
   Menu,
   PlusCircle,
   QrCode,
@@ -34,7 +35,7 @@ interface HeaderAndDrawerProps {
   onOpenAdmin: () => void;
   onOpenPlans: () => void;
   onOpenScan: () => void;
-  onOpenSelfRegister: () => void;
+  onOpenSelfRegister: (mode: 'stand' | 'aliado' | 'evento') => void;
   onOpenContactCards: () => void;
 }
 
@@ -302,17 +303,34 @@ export function HeaderAndDrawer({
                   <Crown className="h-4 w-4 text-amber-500" />
                   {t.plansCardTitle}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    onOpenSelfRegister();
-                  }}
-                  className="flex w-full items-center gap-3 rounded-2xl bg-emerald-50 px-3.5 py-2.5 text-left text-sm font-bold text-emerald-800 hover:bg-emerald-100"
-                >
-                  <PlusCircle className="h-4 w-4 text-emerald-700" />
-                  {t.selfRegisterCta}
-                </button>
+                {(
+                  [
+                    { mode: 'stand', label: t.registerStandTitle },
+                    { mode: 'aliado', label: t.registerAliadoTitle },
+                    { mode: 'evento', label: t.registerEventTitle },
+                  ] as const
+                ).map((reg) => {
+                  const disabled = fair.permite_autoregistro === false;
+                  return (
+                    <button
+                      key={reg.mode}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        onOpenSelfRegister(reg.mode);
+                      }}
+                      className="flex w-full items-center gap-3 rounded-2xl bg-emerald-50 px-3.5 py-2 text-left text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                    >
+                      {disabled ? (
+                        <Lock className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <PlusCircle className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                      )}
+                      {reg.label}
+                    </button>
+                  );
+                })}
                 <button
                   type="button"
                   onClick={() => {

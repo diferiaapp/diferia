@@ -83,6 +83,9 @@ export interface Fair {
   theme_base: string;
   di_guiski_url: string;
   travelfest_url: string;
+  banner_turismo?: string | null;
+  turismo_link?: string | null;
+  permite_autoregistro?: boolean;
   emergency_url?: string;
 }
 
@@ -144,6 +147,7 @@ export interface FairAliado {
   direccion?: string | null;
   maps_url?: string | null;
   horario?: string | null;
+  imagen_referencial?: string | null;
   di_guiski_url?: string | null;
   approval_status?: 'pendiente' | 'aprobado';
   is_featured: boolean;
@@ -197,6 +201,7 @@ export interface Stand {
   social_1?: string;
   social_2?: string;
   logo_url?: string | null;
+  imagen_referencial?: string | null;
   catalog_pdf_url?: string;
   catalog_highlights?: string;
   di_guiski_url?: string;
@@ -218,6 +223,11 @@ export interface FairEvent {
   summary_i18n: I18nMap;
   starts_at: string;
   location_detail: string;
+  maps_url?: string | null;
+  es_oficial?: boolean;
+  approval_status?: 'pendiente' | 'aprobado';
+  logo_url?: string | null;
+  imagen_referencial?: string | null;
   di_guiski_url?: string;
   travelfest_url?: string;
 }

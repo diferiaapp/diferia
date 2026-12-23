@@ -1,17 +1,21 @@
-import { useMemo, useState } from 'react';
-import { CheckCircle2, FileText, Store, Handshake, X } from 'lucide-react';
+import { useMemo, useState, type ChangeEvent } from 'react';
+import { Calendar, CheckCircle2, FileText, Handshake, ImagePlus, Store, X } from 'lucide-react';
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
+import { uploadMediaImage } from '../lib/offlineDb';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   FairAliado,
   FairCatalog,
+  FairEvent,
   Language,
   Stand,
 } from '../types';
 
+export type SelfRegisterMode = 'stand' | 'aliado' | 'evento';
+
 interface SelfRegisterModalProps {
   open: boolean;
-  initialMode?: 'stand' | 'aliado';
+  mode: SelfRegisterMode;
   catalog: FairCatalog;
   lang: Language;
   onClose: () => void;
@@ -20,20 +24,22 @@ interface SelfRegisterModalProps {
 
 export function SelfRegisterModal({
   open,
-  initialMode = 'stand',
+  mode,
   catalog,
   lang,
   onClose,
   onRegistered,
 }: SelfRegisterModalProps) {
   const t = TRANSLATIONS[lang];
-  const [mode, setMode] = useState<'stand' | 'aliado'>(initialMode);
   const [name, setName] = useState('');
   const [summary, setSummary] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [expoId, setExpoId] = useState(catalog.expos[0]?.id || '');
   const [standNumber, setStandNumber] = useState('');
   const [aliadoTipo, setAliadoTipo] = useState<'empresa' | 'servicio' | 'producto' | 'evento'>('empresa');
+  const [eventCat, setEventCat] = useState<'artistico' | 'deportivo' | 'cultural'>('artistico');
+  const [eventType, setEventType] = useState('');
+  const [startsAt, setStartsAt] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [email, setEmail] = useState('');
   const [social, setSocial] = useState('');
@@ -41,6 +47,11 @@ export function SelfRegisterModal({
   const [municipioId, setMunicipioId] = useState(catalog.fair.municipio_id || catalog.municipios[0]?.id || '');
   const [mapsUrl, setMapsUrl] = useState('');
   const [schedule, setSchedule] = useState('');
+  const [logoUrl, setLogoUrl] = useState('');
+  const [refImageUrl, setRefImageUrl] = useState('');
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingRef, setUploadingRef] = useState(false);
+
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -48,6 +59,7 @@ export function SelfRegisterModal({
   const [success, setSuccess] = useState(false);
 
   const availableCategories = useMemo(() => {
+    if (mode === 'evento') return [];
     return catalog.categories.filter((c) => c.scope === mode || c.scope === 'ambos');
   }, [catalog.categories, mode]);
 
@@ -56,6 +68,33 @@ export function SelfRegisterModal({
   const selectedCatObj =
     availableCategories.find((c) => c.id === categoryId) || availableCategories[0];
 
+  const modalTitle =
+    mode === 'stand'
+      ? t.registerStandTitle
+      : mode === 'aliado'
+      ? t.registerAliadoTitle
+      : t.registerEventTitle;
+
+  const ModeIcon = mode === 'stand' ? Store : mode === 'aliado' ? Handshake : Calendar;
+
+  const handleImageUpload = async (
+    e: ChangeEvent<HTMLInputElement>,
+    target: 'logo' | 'ref'
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (target === 'logo') setUploadingLogo(true);
+    else setUploadingRef(true);
+    try {
+      const url = await uploadMediaImage(file, mode);
+      if (target === 'logo') setLogoUrl(url);
+      else setRefImageUrl(url);
+    } finally {
+      if (target === 'logo') setUploadingLogo(false);
+      else setUploadingRef(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -63,7 +102,7 @@ export function SelfRegisterModal({
       setErrorMsg(t.termsAcceptLabel);
       return;
     }
-    if (!name.trim() || !whatsapp.trim()) return;
+    if (!name.trim()) return;
 
     setSubmitting(true);
     const broncePlan = catalog.plans.find((p) => p.slug === 'bronce') || catalog.plans[0];
@@ -91,6 +130,8 @@ export function SelfRegisterModal({
           whatsapp: whatsapp.trim(),
           email: email.trim() || undefined,
           social_1: social.trim() || undefined,
+          logo_url: logoUrl.trim() || null,
+          imagen_referencial: refImageUrl.trim() || null,
           is_featured: false,
         };
 
@@ -112,6 +153,8 @@ export function SelfRegisterModal({
               whatsapp: newStand.whatsapp,
               email: newStand.email || null,
               social_1: newStand.social_1 || null,
+              logo_url: newStand.logo_url,
+              imagen_referencial: newStand.imagen_referencial,
               approval_status: 'pendiente',
               terms_accepted: true,
               terms_accepted_at: nowIso,
@@ -126,7 +169,7 @@ export function SelfRegisterModal({
         }
 
         onRegistered({ ...catalog, stands: [newStand, ...catalog.stands] });
-      } else {
+      } else if (mode === 'aliado') {
         const newAliado: FairAliado = {
           id: `local_aliado_${Date.now()}`,
           fair_id: catalog.fair.id,
@@ -145,6 +188,8 @@ export function SelfRegisterModal({
           direccion: address.trim() || null,
           maps_url: mapsUrl.trim() || null,
           horario: schedule.trim() || null,
+          logo_url: logoUrl.trim() || null,
+          imagen_referencial: refImageUrl.trim() || null,
           approval_status: 'pendiente',
           is_featured: false,
         };
@@ -168,6 +213,8 @@ export function SelfRegisterModal({
               direccion: newAliado.direccion,
               maps_url: newAliado.maps_url,
               horario: newAliado.horario,
+              logo_url: newAliado.logo_url,
+              imagen_referencial: newAliado.imagen_referencial,
               approval_status: 'pendiente',
               terms_accepted: true,
               terms_accepted_at: nowIso,
@@ -182,6 +229,59 @@ export function SelfRegisterModal({
         }
 
         onRegistered({ ...catalog, aliados: [newAliado, ...catalog.aliados] });
+      } else {
+        const code = `EVT_${Date.now().toString().slice(-5)}`;
+        const startsAtIso = startsAt ? new Date(startsAt).toISOString() : nowIso;
+        const newEvent: FairEvent = {
+          id: `local_${code}`,
+          fair_id: catalog.fair.id,
+          venue_id: catalog.venues[0]?.id || '',
+          code,
+          category: eventCat,
+          event_type: eventType.trim() || 'General',
+          name: name.trim(),
+          name_i18n: { es: name.trim() },
+          summary: summary.trim(),
+          summary_i18n: { es: summary.trim() },
+          starts_at: startsAtIso,
+          location_detail: address.trim() || catalog.fair.location_municipality,
+          maps_url: mapsUrl.trim() || null,
+          es_oficial: false,
+          approval_status: 'pendiente',
+          logo_url: logoUrl.trim() || null,
+          imagen_referencial: refImageUrl.trim() || null,
+        };
+
+        if (isSupabaseConfigured && supabase && navigator.onLine) {
+          const { data, error } = await supabase
+            .from('events')
+            .insert({
+              fair_id: newEvent.fair_id,
+              venue_id: newEvent.venue_id || null,
+              code: newEvent.code,
+              category: newEvent.category,
+              event_type: newEvent.event_type,
+              name: newEvent.name,
+              summary: newEvent.summary,
+              starts_at: newEvent.starts_at,
+              location_detail: newEvent.location_detail,
+              maps_url: newEvent.maps_url,
+              es_oficial: false,
+              approval_status: 'pendiente',
+              logo_url: newEvent.logo_url,
+              imagen_referencial: newEvent.imagen_referencial,
+              terms_accepted: true,
+              terms_accepted_at: nowIso,
+              terms_version: 'v1.0',
+            })
+            .select()
+            .single();
+
+          if (error) throw error;
+          if (data) newEvent.id = data.id;
+        }
+
+        onRegistered({ ...catalog, events: [newEvent, ...catalog.events] });
       }
 
       setSuccess(true);
@@ -195,12 +295,23 @@ export function SelfRegisterModal({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-sm sm:items-center sm:p-4">
       <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[2.5rem] bg-[#FAF8F5] p-6 shadow-2xl sm:rounded-[2.5rem]">
-        <div className="flex items-center justify-between border-b border-slate-200/70 pb-4">
-          <div>
-            <h2 className="font-display text-2xl font-black italic uppercase text-slate-900">
-              {t.selfRegisterTitle}
-            </h2>
-            <p className="text-[11px] text-slate-500">{t.selfRegisterSubtitle}</p>
+        <div className="flex items-start justify-between gap-2 border-b border-slate-200/70 pb-4">
+          <div className="flex items-center gap-2.5">
+            <div
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+              style={{
+                backgroundColor: catalog.fair.theme_secondary,
+                color: catalog.fair.theme_primary,
+              }}
+            >
+              <ModeIcon className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-2xl font-black italic uppercase leading-none text-slate-900">
+                {modalTitle}
+              </h2>
+              <p className="mt-0.5 text-[11px] text-slate-500">{t.selfRegisterSubtitle}</p>
+            </div>
           </div>
           <button
             type="button"
@@ -225,40 +336,19 @@ export function SelfRegisterModal({
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setMode('stand')}
-                className={`flex items-center justify-center gap-1.5 rounded-2xl py-2.5 text-xs font-black uppercase ${
-                  mode === 'stand' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600'
-                }`}
+            {mode !== 'evento' && (
+              <select
+                value={selectedCatObj?.id || ''}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800"
               >
-                <Store className="h-4 w-4" />
-                {t.registerAsStand}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('aliado')}
-                className={`flex items-center justify-center gap-1.5 rounded-2xl py-2.5 text-xs font-black uppercase ${
-                  mode === 'aliado' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600'
-                }`}
-              >
-                <Handshake className="h-4 w-4" />
-                {t.registerAsAliado}
-              </button>
-            </div>
-
-            <select
-              value={selectedCatObj?.id || ''}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800"
-            >
-              {availableCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {pickI18n(c.name, c.name_i18n, lang)}
-                </option>
-              ))}
-            </select>
+                {availableCategories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {pickI18n(c.name, c.name_i18n, lang)}
+                  </option>
+                ))}
+              </select>
+            )}
 
             {mode === 'stand' && catalog.expos.length > 0 && (
               <div className="grid grid-cols-2 gap-2">
@@ -305,68 +395,106 @@ export function SelfRegisterModal({
               </div>
             )}
 
+            {mode === 'evento' && (
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={eventCat}
+                  onChange={(e) => setEventCat(e.target.value as typeof eventCat)}
+                  className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800"
+                >
+                  <option value="artistico">{t.catArtistico}</option>
+                  <option value="deportivo">{t.catDeportivo}</option>
+                  <option value="cultural">{t.catCultural}</option>
+                </select>
+                <input
+                  type="text"
+                  value={eventType}
+                  onChange={(e) => setEventType(e.target.value)}
+                  placeholder="Subtipo (ej. Concierto)"
+                  className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs"
+                />
+              </div>
+            )}
+
             <input
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Nombre comercial *"
+              placeholder={mode === 'evento' ? 'Nombre del evento *' : 'Nombre comercial *'}
               className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
             />
+
+            {mode === 'evento' && (
+              <input
+                type="datetime-local"
+                required
+                value={startsAt}
+                onChange={(e) => setStartsAt(e.target.value)}
+                className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700"
+              />
+            )}
+
             <textarea
               rows={2}
               required
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
-              placeholder="Descripción breve de productos o servicios *"
-              className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="tel"
-                required
-                value={whatsapp}
-                onChange={(e) => setWhatsapp(e.target.value)}
-                placeholder="WhatsApp (58414...) *"
-                className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs"
-              />
-              <input
-                type="text"
-                value={social}
-                onChange={(e) => setSocial(e.target.value)}
-                placeholder="Instagram / Web"
-                className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs"
-              />
-            </div>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Email (opcional)"
+              placeholder="Descripción breve *"
               className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
             />
 
-            {mode === 'aliado' && (
+            {mode !== 'evento' && (
               <>
-                {catalog.municipios.length > 0 && (
-                  <select
-                    value={municipioId}
-                    onChange={(e) => setMunicipioId(e.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800"
-                  >
-                    <option value="">Selecciona municipio ({catalog.fair.location_state})</option>
-                    {catalog.municipios.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="tel"
+                    required
+                    value={whatsapp}
+                    onChange={(e) => setWhatsapp(e.target.value)}
+                    placeholder="WhatsApp (58414...) *"
+                    className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={social}
+                    onChange={(e) => setSocial(e.target.value)}
+                    placeholder="Instagram / Web"
+                    className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs"
+                  />
+                </div>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email (opcional)"
+                  className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
+                />
+              </>
+            )}
+
+            {mode === 'aliado' && catalog.municipios.length > 0 && (
+              <select
+                value={municipioId}
+                onChange={(e) => setMunicipioId(e.target.value)}
+                className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800"
+              >
+                <option value="">Selecciona municipio ({catalog.fair.location_state})</option>
+                {catalog.municipios.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {(mode === 'aliado' || mode === 'evento') && (
+              <>
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Dirección física"
+                  placeholder={mode === 'evento' ? 'Lugar / Dirección del evento' : 'Dirección física'}
                   className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
                 />
                 <input
@@ -378,6 +506,51 @@ export function SelfRegisterModal({
                 />
               </>
             )}
+
+            {/* Logo URL / Upload */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2">
+              <p className="text-[11px] font-bold text-slate-700">{t.logoUrlLabel}</p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={logoUrl}
+                  onChange={(e) => setLogoUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="flex-1 rounded-xl border border-slate-200 bg-[#FAF8F5] px-3 py-2 text-xs"
+                />
+                <label className="flex cursor-pointer items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-[11px] font-bold text-white">
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  <span>{uploadingLogo ? '...' : 'Subir'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => void handleImageUpload(e, 'logo')}
+                  />
+                </label>
+              </div>
+
+              <p className="pt-1 text-[11px] font-bold text-slate-700">{t.refImageUrlLabel}</p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={refImageUrl}
+                  onChange={(e) => setRefImageUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="flex-1 rounded-xl border border-slate-200 bg-[#FAF8F5] px-3 py-2 text-xs"
+                />
+                <label className="flex cursor-pointer items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-[11px] font-bold text-white">
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  <span>{uploadingRef ? '...' : 'Subir'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => void handleImageUpload(e, 'ref')}
+                  />
+                </label>
+              </div>
+            </div>
 
             {/* Terms & Disclaimer Acceptance */}
             <div className="rounded-2xl border border-slate-200 bg-white p-3">
@@ -411,8 +584,11 @@ export function SelfRegisterModal({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-2xl py-3 text-xs font-black uppercase tracking-wider text-white shadow-md active:scale-95 disabled:opacity-60"
-              style={{ backgroundColor: catalog.fair.theme_secondary }}
+              className="w-full rounded-2xl py-3 text-xs font-black uppercase tracking-wider shadow-md active:scale-95 disabled:opacity-60"
+              style={{
+                backgroundColor: catalog.fair.theme_secondary,
+                color: catalog.fair.theme_primary,
+              }}
             >
               {submitting ? '...' : t.registerSubmit}
             </button>

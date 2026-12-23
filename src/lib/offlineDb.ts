@@ -506,3 +506,23 @@ export async function compressImageToDataUrl(file: File, maxBytes = 380 * 1024):
   }
   return dataUrl;
 }
+
+export async function uploadMediaImage(file: File, folder = 'uploads'): Promise<string> {
+  const dataUrl = await compressImageToDataUrl(file);
+  if (!isSupabaseConfigured || !supabase || !navigator.onLine) {
+    return dataUrl;
+  }
+  try {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+    const { error } = await supabase.storage
+      .from('diferia-media')
+      .upload(path, blob, { contentType: 'image/jpeg', upsert: true });
+    if (error) return dataUrl;
+    const { data } = supabase.storage.from('diferia-media').getPublicUrl(path);
+    return data.publicUrl || dataUrl;
+  } catch {
+    return dataUrl;
+  }
+}

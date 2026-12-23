@@ -37,6 +37,7 @@ interface StandDetailModalProps {
   plans?: Plan[];
   sponsors?: Sponsor[];
   lang: Language;
+  primaryColor: string;
   accentColor: string;
   onClose: () => void;
   onDataChanged: () => void;
@@ -49,6 +50,7 @@ export function StandDetailModal({
   plans = [],
   sponsors = [],
   lang,
+  primaryColor,
   accentColor,
   onClose,
   onDataChanged,
@@ -280,8 +282,8 @@ export function StandDetailModal({
             <div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-white"
-                  style={{ backgroundColor: accentColor }}
+                  className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-widest"
+                  style={{ backgroundColor: accentColor, color: primaryColor }}
                 >
                   {activeStand.stand_number}
                 </span>
@@ -321,6 +323,18 @@ export function StandDetailModal({
           </div>
         </div>
 
+        {/* Referential Image */}
+        {activeStand.imagen_referencial && (
+          <img
+            src={activeStand.imagen_referencial}
+            alt={activeStand.name}
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+            className="mt-4 h-44 w-full rounded-[1.8rem] border border-slate-200 bg-white object-cover shadow-xs"
+          />
+        )}
+
         {/* Pending Approval Block Notice */}
         {isPendingApproval && (
           <div className="mt-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-xs font-bold text-red-700">
@@ -356,8 +370,8 @@ export function StandDetailModal({
                 type="button"
                 disabled={isPendingApproval}
                 onClick={() => void startCamera()}
-                className="flex w-full items-center justify-center gap-3 rounded-[2rem] py-5 text-sm font-black uppercase tracking-wider text-white shadow-xl transition active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
-                style={!isPendingApproval ? { backgroundColor: accentColor } : undefined}
+                className="flex w-full items-center justify-center gap-3 rounded-[2rem] py-5 text-sm font-black uppercase tracking-wider shadow-xl transition active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
+                style={!isPendingApproval ? { backgroundColor: accentColor, color: primaryColor } : undefined}
               >
                 {isPendingApproval ? <Lock className="h-6 w-6" /> : <QrCode className="h-6 w-6" />}
                 {t.scanStandQrBtn}

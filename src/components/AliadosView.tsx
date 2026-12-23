@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Clock, MapPin, PlusCircle, Search } from 'lucide-react';
+import { Clock, Lock, MapPin, PlusCircle, Search } from 'lucide-react';
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
 import {
   APP_LOGO_FALLBACK,
@@ -80,11 +80,21 @@ export function AliadosView({
         </div>
         <button
           type="button"
+          disabled={fair.permite_autoregistro === false}
           onClick={onOpenSelfRegister}
-          className="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-[11px] font-black uppercase text-white shadow-sm active:scale-95"
-          style={{ backgroundColor: fair.theme_secondary }}
+          title={fair.permite_autoregistro === false ? t.autoregistroDisabled : undefined}
+          className="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-[11px] font-black uppercase shadow-sm active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+          style={
+            fair.permite_autoregistro !== false
+              ? { backgroundColor: fair.theme_secondary, color: fair.theme_primary }
+              : undefined
+          }
         >
-          <PlusCircle className="h-3.5 w-3.5" />
+          {fair.permite_autoregistro === false ? (
+            <Lock className="h-3.5 w-3.5" />
+          ) : (
+            <PlusCircle className="h-3.5 w-3.5" />
+          )}
           {t.registerFreeBtn}
         </button>
       </div>
@@ -141,7 +151,7 @@ export function AliadosView({
               }`}
               style={
                 selectedMunicipioId === m.id
-                  ? { backgroundColor: fair.theme_secondary }
+                  ? { backgroundColor: fair.theme_secondary, color: fair.theme_primary }
                   : undefined
               }
             >
@@ -187,8 +197,8 @@ export function AliadosView({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase text-white"
-                          style={{ backgroundColor: fair.theme_secondary }}
+                          className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase"
+                          style={{ backgroundColor: fair.theme_secondary, color: fair.theme_primary }}
                         >
                           {item.categoria}
                         </span>

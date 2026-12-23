@@ -29,6 +29,8 @@ export const FISS_FAIR: Fair = {
   theme_base: '#FAF8F5',
   di_guiski_url: 'https://di-guiski.vercel.app/',
   travelfest_url: 'https://travelfest58.com/',
+  turismo_link: 'https://travelfest58.com/',
+  permite_autoregistro: true,
   emergency_url: 'https://wa.me/584140000000?text=Emergencia%20FISS%202027',
 };
 
@@ -353,6 +355,7 @@ export const FISS_2027_SEED: FairCatalog = {
       },
       starts_at: '2027-01-24T09:30:00-04:00',
       location_detail: 'Av. España, Pueblo Nuevo',
+      es_oficial: true,
     },
     {
       id: 'evt-reina',
@@ -376,6 +379,7 @@ export const FISS_2027_SEED: FairCatalog = {
       },
       starts_at: '2027-01-22T20:00:00-04:00',
       location_detail: 'Plaza de Conciertos Pueblo Nuevo',
+      es_oficial: true,
     },
     {
       id: 'evt-subasta',
@@ -399,6 +403,7 @@ export const FISS_2027_SEED: FairCatalog = {
       },
       starts_at: '2027-01-25T19:00:00-04:00',
       location_detail: 'Óvalo Central ASOGATA',
+      es_oficial: true,
     },
   ],
   raffles: [
