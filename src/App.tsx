@@ -7,7 +7,6 @@ import {
   Handshake,
   IdCard,
   Lock,
-  MapPin,
   MessageCircle,
   Music,
   Newspaper,
@@ -23,9 +22,10 @@ import {
 import { AdminPortal } from './components/AdminPortal';
 import { AliadoDetailModal } from './components/AliadoDetailModal';
 import { AliadosView } from './components/AliadosView';
-import { BottomNav } from './components/BottomNav';
+import { BottomNav, type AppTab } from './components/BottomNav';
 import { ContactCardsModal } from './components/ContactCardsModal';
 import { EventDetailModal } from './components/EventDetailModal';
+import { EventsView } from './components/EventsView';
 import { FairsModal } from './components/FairsModal';
 import { HeaderAndDrawer } from './components/HeaderAndDrawer';
 import { NewsModal } from './components/NewsModal';
@@ -39,6 +39,7 @@ import {
   flushSyncQueue,
   getCachedCatalog,
   getLocalJourney,
+  getOrCreateVisitorUuid,
   getVisitorProfile,
   queueStandScan,
   refreshCatalogFromSupabase,
@@ -46,6 +47,7 @@ import {
   setVisitorPreferredLang,
   toggleFavoriteStand,
 } from './lib/offlineDb';
+import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
   APP_LOGO_FALLBACK,
   type Fair,
@@ -65,7 +67,7 @@ export function App() {
   const [catalog, setCatalog] = useState<FairCatalog>(() => getCachedCatalog());
   const [lang, setLang] = useState<Language>(() => getVisitorProfile().preferred_lang || 'es');
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
-  const [activeTab, setActiveTab] = useState<'home' | 'expo' | 'agenda' | 'journey' | 'aliados'>('home');
+  const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() =>
     window.location.pathname.startsWith('/admin')
   );
@@ -76,7 +78,12 @@ export function App() {
   const [cardsOpen, setCardsOpen] = useState(false);
   const [clearExpoId, setClearExpoId] = useState<string>('all');
   const [clearedMsg, setClearedMsg] = useState(false);
-  const [registerModal, setRegisterModal] = useState<{ open: boolean; mode: SelfRegisterMode }>({
+  const [registerModal, setRegisterModal] = useState<{
+    open: boolean;
+    mode: SelfRegisterMode;
+    editingEvent?: FairEvent | null;
+    defaultEventCategory?: 'artistico' | 'deportivo' | 'cultural';
+  }>({
     open: false,
     mode: 'stand',
   });
@@ -89,7 +96,6 @@ export function App() {
   const [newsTypeFilter, setNewsTypeFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVenueId, setSelectedVenueId] = useState<string>('all');
-  const [eventCategory, setEventCategory] = useState<'all' | 'artes' | 'artistico' | 'deportivo' | 'cultural'>('all');
 
   const [journey, setJourney] = useState<{
     leads: StandLead[];
@@ -215,18 +221,6 @@ export function App() {
       );
   }, [catalog.stands, selectedExpoId, selectedVenueId, searchQuery]);
 
-  const filteredEvents = useMemo(() => {
-    return catalog.events.filter((ev) => {
-      const catOk =
-        eventCategory === 'all' ||
-        (eventCategory === 'artes'
-          ? ev.category === 'artistico' || ev.category === 'cultural'
-          : ev.category === eventCategory);
-      const expoOk = !selectedExpoId || !ev.expo_id || ev.expo_id === selectedExpoId;
-      return catOk && expoOk;
-    });
-  }, [catalog.events, eventCategory, selectedExpoId]);
-
   const sortedNews = useMemo(() => {
     return [...catalog.news].sort((a, b) => b.published_at.localeCompare(a.published_at));
   }, [catalog.news]);
@@ -345,19 +339,13 @@ export function App() {
                   label: t.catArtsBtn,
                   backing: fair.backing_espectaculos || '/CATEGORIAS/CAT ESPECTACULOS.png',
                   icon: Music,
-                  onClick: () => {
-                    setEventCategory('artes');
-                    setActiveTab('agenda');
-                  },
+                  onClick: () => setActiveTab('espectaculos'),
                 },
                 {
                   label: t.catSportsBtn,
                   backing: fair.backing_deportes || '/CATEGORIAS/CAT CICLISMO.png',
                   icon: Trophy,
-                  onClick: () => {
-                    setEventCategory('deportivo');
-                    setActiveTab('agenda');
-                  },
+                  onClick: () => setActiveTab('deportes'),
                 },
                 {
                   label: t.catAlliesBtn,
@@ -910,111 +898,30 @@ export function App() {
           />
         )}
 
-        {activeTab === 'agenda' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-3xl font-black italic uppercase text-[#1a2b4b]">
-                {t.agendaTitle}
-              </h2>
-              <button
-                type="button"
-                disabled={fair.permite_autoregistro === false}
-                onClick={() => setRegisterModal({ open: true, mode: 'evento' })}
-                title={fair.permite_autoregistro === false ? t.autoregistroDisabled : undefined}
-                className="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-[11px] font-black uppercase shadow-sm active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
-                style={
-                  fair.permite_autoregistro !== false
-                    ? { backgroundColor: fair.theme_secondary, color: fair.theme_primary }
-                    : undefined
-                }
-              >
-                {fair.permite_autoregistro === false ? (
-                  <Lock className="h-3.5 w-3.5" />
-                ) : (
-                  <PlusCircle className="h-3.5 w-3.5" />
-                )}
-                {t.registerYourEvent}
-              </button>
-            </div>
-
-            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-              {(
-                [
-                  { id: 'all', label: t.catAll },
-                  { id: 'artes', label: t.catArtsBtn },
-                  { id: 'deportivo', label: t.catDeportivo },
-                  { id: 'cultural', label: t.catCultural },
-                ] as const
-              ).map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setEventCategory(cat.id)}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                    eventCategory === cat.id
-                      ? ''
-                      : 'bg-white text-slate-600 shadow-xs'
-                  }`}
-                  style={
-                    eventCategory === cat.id
-                      ? { backgroundColor: fair.theme_secondary, color: fair.theme_primary }
-                      : undefined
-                  }
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-3">
-              {filteredEvents.map((ev) => (
-                <button
-                  key={ev.id}
-                  type="button"
-                  onClick={() => setSelectedEvent(ev)}
-                  className="w-full rounded-[2rem] border border-slate-200/70 bg-white p-5 text-left shadow-sm transition hover:shadow-md active:scale-[0.99]"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase"
-                        style={{
-                          backgroundColor: fair.theme_secondary,
-                          color: fair.theme_primary,
-                        }}
-                      >
-                        {ev.event_type}
-                      </span>
-                      {ev.es_oficial && (
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-800">
-                          {t.officialBadge}
-                        </span>
-                      )}
-                      {ev.approval_status === 'pendiente' && (
-                        <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-black uppercase text-red-700">
-                          {t.pendingApprovalBadge}
-                        </span>
-                      )}
-                    </div>
-                    <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
-                      <Calendar className="h-3.5 w-3.5" />
-                      {new Date(ev.starts_at).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <h3 className="font-display mt-2 text-2xl font-black italic uppercase text-slate-900">
-                    {pickI18n(ev.name, ev.name_i18n, lang)}
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {pickI18n(ev.summary, ev.summary_i18n, lang)}
-                  </p>
-                  <p className="mt-2 flex items-center gap-1 text-[11px] font-bold text-slate-500">
-                    <MapPin className="h-3.5 w-3.5 text-[#B91F1C]" />
-                    {ev.location_detail}
-                  </p>
-                </button>
-              ))}
-            </div>
-          </div>
+        {(activeTab === 'deportes' || activeTab === 'espectaculos' || activeTab === 'agenda') && (
+          <EventsView
+            variant={
+              activeTab === 'deportes'
+                ? 'deportes'
+                : activeTab === 'espectaculos'
+                ? 'espectaculos'
+                : 'all'
+            }
+            events={catalog.events}
+            deporteCategories={catalog.deporteCategories}
+            espectaculoCategories={catalog.espectaculoCategories}
+            fair={fair}
+            lang={lang}
+            onSelectEvent={(ev) => setSelectedEvent(ev)}
+            onRegisterEvent={(defaultCat) =>
+              setRegisterModal({
+                open: true,
+                mode: 'evento',
+                editingEvent: null,
+                defaultEventCategory: defaultCat,
+              })
+            }
+          />
         )}
 
         {activeTab === 'journey' && (
@@ -1226,6 +1133,30 @@ export function App() {
         fair={fair}
         lang={lang}
         onClose={() => setSelectedEvent(null)}
+        onEdit={(ev) => {
+          setSelectedEvent(null);
+          setRegisterModal({
+            open: true,
+            mode: 'evento',
+            editingEvent: ev,
+            defaultEventCategory: ev.category,
+          });
+        }}
+        onDelete={(ev) => {
+          const uuid = getOrCreateVisitorUuid();
+          if (isSupabaseConfigured && supabase && navigator.onLine && !ev.id.startsWith('local_')) {
+            void supabase
+              .from('events')
+              .delete()
+              .eq('id', ev.id)
+              .eq('creator_visitor_uuid', uuid);
+          }
+          setCatalog((prev) => ({
+            ...prev,
+            events: prev.events.filter((item) => item.id !== ev.id),
+          }));
+          setSelectedEvent(null);
+        }}
       />
 
       <StandDetailModal
@@ -1261,9 +1192,11 @@ export function App() {
       <SelfRegisterModal
         open={registerModal.open}
         mode={registerModal.mode}
+        editingEvent={registerModal.editingEvent}
+        defaultEventCategory={registerModal.defaultEventCategory}
         catalog={catalog}
         lang={lang}
-        onClose={() => setRegisterModal((prev) => ({ ...prev, open: false }))}
+        onClose={() => setRegisterModal((prev) => ({ ...prev, open: false, editingEvent: null }))}
         onRegistered={(updated) => setCatalog(updated)}
       />
 

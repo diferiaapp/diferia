@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
 import { APP_LOGO_FALLBACK, type Fair, type Language } from '../types';
+import type { AppTab } from './BottomNav';
 
 interface HeaderAndDrawerProps {
   fair: Fair;
@@ -30,7 +31,7 @@ interface HeaderAndDrawerProps {
   onSyncNow: () => void;
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
-  onNavigate: (tab: 'home' | 'expo' | 'agenda' | 'journey' | 'aliados') => void;
+  onNavigate: (tab: AppTab) => void;
   onOpenFairs: () => void;
   onOpenAdmin: () => void;
   onOpenPlans: () => void;

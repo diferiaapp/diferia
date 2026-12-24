@@ -185,6 +185,18 @@ export function AliadosView({
                   onClick={() => onSelectAliado(item)}
                   className="w-full p-4 text-left active:scale-[0.99]"
                 >
+                  {item.imagen_referencial && (
+                    <div className="mb-3 aspect-video w-full overflow-hidden rounded-2xl border border-slate-100 bg-[#FAF8F5]">
+                      <img
+                        src={item.imagen_referencial}
+                        alt={item.nombre}
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
                   <div className="flex gap-3.5">
                     <img
                       src={item.logo_url || item.poster_url || APP_LOGO_FALLBACK}

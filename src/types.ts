@@ -30,6 +30,18 @@ export interface CategoriaProductoServicio {
   sort_order: number;
 }
 
+export interface DeporteCategoria {
+  id: number;
+  categoria_deportes: string;
+  icono_categoria: string;
+}
+
+export interface EspectaculoCategoria {
+  id: number;
+  categoria_espectaculos: string;
+  icono_espectaculos: string;
+}
+
 export interface Sponsor {
   id: string;
   fair_id: string;
@@ -226,6 +238,7 @@ export interface FairEvent {
   maps_url?: string | null;
   es_oficial?: boolean;
   approval_status?: 'pendiente' | 'aprobado';
+  creator_visitor_uuid?: string | null;
   logo_url?: string | null;
   imagen_referencial?: string | null;
   di_guiski_url?: string;
@@ -252,6 +265,8 @@ export interface FairCatalog {
   estados: EstadoVe[];
   municipios: MunicipioVe[];
   categories: CategoriaProductoServicio[];
+  deporteCategories: DeporteCategoria[];
+  espectaculoCategories: EspectaculoCategoria[];
   sponsors: Sponsor[];
   expos: FairExpo[];
   plans: Plan[];

@@ -323,16 +323,18 @@ export function StandDetailModal({
           </div>
         </div>
 
-        {/* Referential Image */}
+        {/* Referential Image (16:9) */}
         {activeStand.imagen_referencial && (
-          <img
-            src={activeStand.imagen_referencial}
-            alt={activeStand.name}
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-            }}
-            className="mt-4 h-44 w-full rounded-[1.8rem] border border-slate-200 bg-white object-cover shadow-xs"
-          />
+          <div className="mt-4 aspect-video w-full overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-xs">
+            <img
+              src={activeStand.imagen_referencial}
+              alt={activeStand.name}
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+              className="h-full w-full object-cover"
+            />
+          </div>
         )}
 
         {/* Pending Approval Block Notice */}

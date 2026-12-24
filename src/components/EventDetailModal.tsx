@@ -1,5 +1,6 @@
-import { Calendar, MapPin, ShieldCheck, X } from 'lucide-react';
+import { Calendar, MapPin, Pencil, ShieldCheck, Trash2, X } from 'lucide-react';
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
+import { getOrCreateVisitorUuid } from '../lib/offlineDb';
 import { APP_LOGO_FALLBACK, type Fair, type FairEvent, type Language } from '../types';
 
 interface EventDetailModalProps {
@@ -7,6 +8,8 @@ interface EventDetailModalProps {
   fair: Fair;
   lang: Language;
   onClose: () => void;
+  onEdit?: (event: FairEvent) => void;
+  onDelete?: (event: FairEvent) => void;
 }
 
 export function buildEventMapsUrl(event: FairEvent, fair: Fair): string | null {
@@ -16,10 +19,19 @@ export function buildEventMapsUrl(event: FairEvent, fair: Fair): string | null {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
-export function EventDetailModal({ event, fair, lang, onClose }: EventDetailModalProps) {
+export function EventDetailModal({
+  event,
+  fair,
+  lang,
+  onClose,
+  onEdit,
+  onDelete,
+}: EventDetailModalProps) {
   if (!event) return null;
   const t = TRANSLATIONS[lang];
   const mapsUrl = buildEventMapsUrl(event, fair);
+  const currentUuid = getOrCreateVisitorUuid();
+  const isCreator = Boolean(event.creator_visitor_uuid && event.creator_visitor_uuid === currentUuid);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-sm sm:items-center sm:p-4">
@@ -69,16 +81,17 @@ export function EventDetailModal({ event, fair, lang, onClose }: EventDetailModa
           </button>
         </div>
 
-        {event.imagen_referencial && (
+        {/* Both Logo (above) and 16:9 Referential Image (here) */}
+        <div className="mt-4 aspect-video w-full overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-xs">
           <img
-            src={event.imagen_referencial}
+            src={event.imagen_referencial || event.logo_url || APP_LOGO_FALLBACK}
             alt={event.name}
             onError={(e) => {
-              e.currentTarget.style.display = 'none';
+              e.currentTarget.src = APP_LOGO_FALLBACK;
             }}
-            className="mt-4 h-48 w-full rounded-[1.8rem] border border-slate-200 bg-white object-cover shadow-xs"
+            className="h-full w-full object-cover"
           />
-        )}
+        </div>
 
         <p className="mt-4 text-sm leading-relaxed text-slate-700">
           {pickI18n(event.summary, event.summary_i18n, lang)}
@@ -100,18 +113,45 @@ export function EventDetailModal({ event, fair, lang, onClose }: EventDetailModa
           )}
         </div>
 
-        {mapsUrl && (
-          <a
-            href={mapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black uppercase tracking-wider shadow-md transition active:scale-95"
-            style={{ backgroundColor: fair.theme_secondary, color: fair.theme_primary }}
-          >
-            <MapPin className="h-4 w-4" />
-            {t.openInMaps}
-          </a>
-        )}
+        <div className="mt-4 space-y-2.5">
+          {mapsUrl && (
+            <a
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black uppercase tracking-wider shadow-md transition active:scale-95"
+              style={{ backgroundColor: fair.theme_secondary, color: fair.theme_primary }}
+            >
+              <MapPin className="h-4 w-4" />
+              {t.openInMaps}
+            </a>
+          )}
+
+          {isCreator && (onEdit || onDelete) && (
+            <div className="grid grid-cols-2 gap-2">
+              {onEdit && (
+                <button
+                  type="button"
+                  onClick={() => onEdit(event)}
+                  className="flex items-center justify-center gap-1.5 rounded-2xl bg-slate-900 py-3 text-xs font-black uppercase text-white active:scale-95"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  {t.editEventBtn}
+                </button>
+              )}
+              {onDelete && (
+                <button
+                  type="button"
+                  onClick={() => onDelete(event)}
+                  className="flex items-center justify-center gap-1.5 rounded-2xl bg-red-600 py-3 text-xs font-black uppercase text-white active:scale-95"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {t.deleteEventBtn}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

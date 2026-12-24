@@ -108,14 +108,16 @@ export function AliadoDetailModal({
         </div>
 
         {aliado.imagen_referencial && (
-          <img
-            src={aliado.imagen_referencial}
-            alt={aliado.nombre}
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-            }}
-            className="mt-4 h-44 w-full rounded-[1.8rem] border border-slate-200 bg-white object-cover shadow-xs"
-          />
+          <div className="mt-4 aspect-video w-full overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-xs">
+            <img
+              src={aliado.imagen_referencial}
+              alt={aliado.nombre}
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+              className="h-full w-full object-cover"
+            />
+          </div>
         )}
 
         <p className="mt-4 text-sm leading-relaxed text-slate-700">

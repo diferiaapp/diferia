@@ -1,0 +1,204 @@
+import { useMemo, useState } from 'react';
+import { Calendar, Lock, MapPin, PlusCircle, Search } from 'lucide-react';
+import { TRANSLATIONS, pickI18n } from '../i18n/translations';
+import {
+  APP_LOGO_FALLBACK,
+  type DeporteCategoria,
+  type EspectaculoCategoria,
+  type Fair,
+  type FairEvent,
+  type Language,
+} from '../types';
+import { IconCategoryDropdown, type IconCategoryOption } from './IconCategoryDropdown';
+
+interface EventsViewProps {
+  variant: 'deportes' | 'espectaculos' | 'all';
+  events: FairEvent[];
+  deporteCategories: DeporteCategoria[];
+  espectaculoCategories: EspectaculoCategoria[];
+  fair: Fair;
+  lang: Language;
+  onSelectEvent: (ev: FairEvent) => void;
+  onRegisterEvent: (defaultCat: 'artistico' | 'deportivo' | 'cultural') => void;
+}
+
+export function EventsView({
+  variant,
+  events,
+  deporteCategories,
+  espectaculoCategories,
+  fair,
+  lang,
+  onSelectEvent,
+  onRegisterEvent,
+}: EventsViewProps) {
+  const t = TRANSLATIONS[lang];
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string>('');
+  const [query, setQuery] = useState('');
+
+  const title =
+    variant === 'deportes'
+      ? t.catSportsBtn
+      : variant === 'espectaculos'
+      ? t.catArtsBtn
+      : t.agendaTitle;
+
+  const categoryOptions: IconCategoryOption[] = useMemo(() => {
+    if (variant === 'deportes') {
+      return deporteCategories.map((d) => ({
+        value: d.categoria_deportes,
+        label: d.categoria_deportes,
+        icon: d.icono_categoria,
+      }));
+    }
+    if (variant === 'espectaculos') {
+      return espectaculoCategories.map((e) => ({
+        value: e.categoria_espectaculos,
+        label: e.categoria_espectaculos,
+        icon: e.icono_espectaculos,
+      }));
+    }
+    return [
+      ...deporteCategories.map((d) => ({
+        value: d.categoria_deportes,
+        label: d.categoria_deportes,
+        icon: d.icono_categoria,
+      })),
+      ...espectaculoCategories.map((e) => ({
+        value: e.categoria_espectaculos,
+        label: e.categoria_espectaculos,
+        icon: e.icono_espectaculos,
+      })),
+    ];
+  }, [variant, deporteCategories, espectaculoCategories]);
+
+  const filtered = useMemo(() => {
+    const q = query.toLowerCase();
+    return events.filter((ev) => {
+      const variantOk =
+        variant === 'all' ||
+        (variant === 'deportes'
+          ? ev.category === 'deportivo'
+          : ev.category === 'artistico' || ev.category === 'cultural');
+      const subOk =
+        !selectedSubcategory ||
+        ev.event_type.toLowerCase() === selectedSubcategory.toLowerCase();
+      const qOk =
+        !q ||
+        ev.name.toLowerCase().includes(q) ||
+        ev.event_type.toLowerCase().includes(q) ||
+        ev.summary.toLowerCase().includes(q);
+      return variantOk && subOk && qOk;
+    });
+  }, [events, variant, selectedSubcategory, query]);
+
+  const disabled = fair.permite_autoregistro === false;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-display text-3xl font-black italic uppercase text-[#1a2b4b]">
+          {title}
+        </h2>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onRegisterEvent(variant === 'deportes' ? 'deportivo' : 'artistico')}
+          title={disabled ? t.autoregistroDisabled : undefined}
+          className="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-[11px] font-black uppercase shadow-sm active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+          style={!disabled ? { backgroundColor: fair.theme_secondary, color: fair.theme_primary } : undefined}
+        >
+          {disabled ? <Lock className="h-3.5 w-3.5" /> : <PlusCircle className="h-3.5 w-3.5" />}
+          {t.registerYourEvent}
+        </button>
+      </div>
+
+      {/* Category Dropdown with Icons + Search */}
+      <div className="space-y-2.5">
+        {categoryOptions.length > 0 && (
+          <IconCategoryDropdown
+            options={categoryOptions}
+            value={selectedSubcategory}
+            onChange={setSelectedSubcategory}
+            allLabel={t.allSubcategories}
+          />
+        )}
+
+        <div className="relative">
+          <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-xs font-medium outline-none focus:border-slate-900"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        {filtered.map((ev) => (
+          <button
+            key={ev.id}
+            type="button"
+            onClick={() => onSelectEvent(ev)}
+            className="w-full overflow-hidden rounded-[2rem] border border-slate-200/70 bg-white text-left shadow-sm transition hover:shadow-md active:scale-[0.99]"
+          >
+            {/* Referential Image 16:9 on Card (not logo) */}
+            <div className="aspect-video w-full bg-[#FAF8F5]">
+              <img
+                src={ev.imagen_referencial || APP_LOGO_FALLBACK}
+                alt={ev.name}
+                onError={(e) => {
+                  e.currentTarget.src = APP_LOGO_FALLBACK;
+                }}
+                className="h-full w-full object-cover"
+              />
+            </div>
+
+            <div className="p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase"
+                    style={{
+                      backgroundColor: fair.theme_secondary,
+                      color: fair.theme_primary,
+                    }}
+                  >
+                    {ev.event_type}
+                  </span>
+                  {ev.es_oficial && (
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-800">
+                      {t.officialBadge}
+                    </span>
+                  )}
+                  {ev.approval_status === 'pendiente' && (
+                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-black uppercase text-red-700">
+                      {t.pendingApprovalBadge}
+                    </span>
+                  )}
+                </div>
+                <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
+                  <Calendar className="h-3.5 w-3.5" />
+                  {new Date(ev.starts_at).toLocaleDateString()}
+                </span>
+              </div>
+
+              <h3 className="font-display mt-2 text-2xl font-black italic uppercase text-slate-900">
+                {pickI18n(ev.name, ev.name_i18n, lang)}
+              </h3>
+              <p className="mt-1 line-clamp-2 text-xs text-slate-600">
+                {pickI18n(ev.summary, ev.summary_i18n, lang)}
+              </p>
+              <p className="mt-2 flex items-center gap-1 text-[11px] font-bold text-slate-500">
+                <MapPin className="h-3.5 w-3.5 text-[#B91F1C]" />
+                {ev.location_detail}
+              </p>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

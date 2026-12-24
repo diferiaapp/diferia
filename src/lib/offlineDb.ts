@@ -222,15 +222,19 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
   }
 
   try {
-    const [fairsRes, estadosRes, categoriesRes] = await Promise.all([
+    const [fairsRes, estadosRes, categoriesRes, deportesRes, espectaculosRes] = await Promise.all([
       supabase.from('fairs').select('*').eq('is_active', true).order('active_year', { ascending: false }),
       supabase.from('estados_ve').select('*').order('name'),
       supabase.from('categorias_productos_servicios').select('*').eq('is_active', true).order('sort_order'),
+      supabase.from('tabla_deportes').select('*').order('id'),
+      supabase.from('tabla_espectaculos').select('*').order('id'),
     ]);
 
     const allFairs: Fair[] = fairsRes.data?.length ? fairsRes.data : local.fairs;
     const allEstados: EstadoVe[] = estadosRes.data || local.estados || [];
     const allCategories = !categoriesRes.error && categoriesRes.data?.length ? categoriesRes.data : local.categories;
+    const deporteCategories = !deportesRes.error && deportesRes.data?.length ? deportesRes.data : local.deporteCategories || FISS_2027_SEED.deporteCategories;
+    const espectaculoCategories = !espectaculosRes.error && espectaculosRes.data?.length ? espectaculosRes.data : local.espectaculoCategories || FISS_2027_SEED.espectaculoCategories;
     const targetFairId = preferredFairId || getSelectedFairId();
     const activeFair =
       (targetFairId ? allFairs.find((f) => f.id === targetFairId) : null) || allFairs[0] || local.fair;
@@ -274,6 +278,8 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
       estados: allEstados,
       municipios: !municipiosRes.error && municipiosRes.data?.length ? municipiosRes.data : local.municipios || [],
       categories: allCategories,
+      deporteCategories,
+      espectaculoCategories,
       sponsors: sponsorsRes.data || [],
       expos: !exposRes.error && exposRes.data ? exposRes.data : activeFair.code === 'FISS2027' ? FISS_2027_SEED.expos : [],
       plans,

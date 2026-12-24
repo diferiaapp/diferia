@@ -76,6 +76,19 @@ export const FISS_2027_SEED: FairCatalog = {
     { id: 'mun-cardenas', estado_id: 'est-tachira', name: 'Cárdenas' },
     { id: 'mun-junin', estado_id: 'est-tachira', name: 'Junín' },
   ],
+  deporteCategories: [
+    { id: 1, categoria_deportes: 'Ciclismo', icono_categoria: '/CATEGORIAS/CAT CICLISMO.png' },
+    { id: 2, categoria_deportes: 'Maratón', icono_categoria: '/CATEGORIAS/CAT MARATONES.png' },
+    { id: 3, categoria_deportes: 'Team Penning', icono_categoria: '/CATEGORIAS/CAT TEAM PEANING.png' },
+  ],
+  espectaculoCategories: [
+    { id: 1, categoria_espectaculos: 'Bandas', icono_espectaculos: '/CATEGORIAS/CAT BANDAS.png' },
+    { id: 2, categoria_espectaculos: 'Conciertos', icono_espectaculos: '/CATEGORIAS/CAT CONCIERTOS.png' },
+    { id: 3, categoria_espectaculos: 'tarimas', icono_espectaculos: '/CATEGORIAS/CAT ESPECTACULOS.png' },
+    { id: 4, categoria_espectaculos: 'Festival Llanero', icono_espectaculos: '/CATEGORIAS/CAT FESTIVAL LLANERO.png' },
+    { id: 5, categoria_espectaculos: 'Corridas', icono_espectaculos: '/CATEGORIAS/CAT CORRIDAS.png' },
+    { id: 6, categoria_espectaculos: 'Reinado', icono_espectaculos: '/CATEGORIAS/CAT REINADO.png' },
+  ],
   categories: [
     { id: 'cat-hotel', slug: 'hotel', scope: 'aliado', name: 'Hotel', name_i18n: { es: 'Hotel', en: 'Hotel', fr: 'Hôtel' }, sort_order: 1 },
     { id: 'cat-restaurante', slug: 'restaurante', scope: 'aliado', name: 'Restaurante', name_i18n: { es: 'Restaurante', en: 'Restaurant', fr: 'Restaurant' }, sort_order: 2 },

@@ -1,7 +1,7 @@
-import { useMemo, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { Calendar, CheckCircle2, FileText, Handshake, ImagePlus, Store, X } from 'lucide-react';
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
-import { uploadMediaImage } from '../lib/offlineDb';
+import { getOrCreateVisitorUuid, uploadMediaImage } from '../lib/offlineDb';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   FairAliado,
@@ -10,21 +10,34 @@ import type {
   Language,
   Stand,
 } from '../types';
+import { IconCategoryDropdown, type IconCategoryOption } from './IconCategoryDropdown';
 
 export type SelfRegisterMode = 'stand' | 'aliado' | 'evento';
 
 interface SelfRegisterModalProps {
   open: boolean;
   mode: SelfRegisterMode;
+  editingEvent?: FairEvent | null;
+  defaultEventCategory?: 'artistico' | 'deportivo' | 'cultural';
   catalog: FairCatalog;
   lang: Language;
   onClose: () => void;
   onRegistered: (updated: FairCatalog) => void;
 }
 
+function toDatetimeLocalValue(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function SelfRegisterModal({
   open,
   mode,
+  editingEvent = null,
+  defaultEventCategory = 'artistico',
   catalog,
   lang,
   onClose,
@@ -37,7 +50,7 @@ export function SelfRegisterModal({
   const [expoId, setExpoId] = useState(catalog.expos[0]?.id || '');
   const [standNumber, setStandNumber] = useState('');
   const [aliadoTipo, setAliadoTipo] = useState<'empresa' | 'servicio' | 'producto' | 'evento'>('empresa');
-  const [eventCat, setEventCat] = useState<'artistico' | 'deportivo' | 'cultural'>('artistico');
+  const [eventCat, setEventCat] = useState<'artistico' | 'deportivo' | 'cultural'>(defaultEventCategory);
   const [eventType, setEventType] = useState('');
   const [startsAt, setStartsAt] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
@@ -58,10 +71,65 @@ export function SelfRegisterModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  const resetForm = () => {
+    setName('');
+    setSummary('');
+    setCategoryId('');
+    setStandNumber('');
+    setEventType('');
+    setStartsAt('');
+    setWhatsapp('');
+    setEmail('');
+    setSocial('');
+    setAddress('');
+    setMapsUrl('');
+    setSchedule('');
+    setLogoUrl('');
+    setRefImageUrl('');
+    setTermsAccepted(false);
+    setErrorMsg(null);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    setSuccess(false);
+    setErrorMsg(null);
+    if (editingEvent && mode === 'evento') {
+      setName(editingEvent.name);
+      setSummary(editingEvent.summary);
+      setEventCat(editingEvent.category);
+      setEventType(editingEvent.event_type);
+      setStartsAt(toDatetimeLocalValue(editingEvent.starts_at));
+      setAddress(editingEvent.location_detail || '');
+      setMapsUrl(editingEvent.maps_url || '');
+      setLogoUrl(editingEvent.logo_url || '');
+      setRefImageUrl(editingEvent.imagen_referencial || '');
+      setTermsAccepted(true);
+    } else {
+      resetForm();
+      setEventCat(defaultEventCategory);
+    }
+  }, [open, mode, editingEvent, defaultEventCategory]);
+
   const availableCategories = useMemo(() => {
     if (mode === 'evento') return [];
     return catalog.categories.filter((c) => c.scope === mode || c.scope === 'ambos');
   }, [catalog.categories, mode]);
+
+  const eventCategoryOptions: IconCategoryOption[] = useMemo(() => {
+    if (eventCat === 'deportivo') {
+      return catalog.deporteCategories.map((d) => ({
+        value: d.categoria_deportes,
+        label: d.categoria_deportes,
+        icon: d.icono_categoria,
+      }));
+    }
+    return catalog.espectaculoCategories.map((e) => ({
+      value: e.categoria_espectaculos,
+      label: e.categoria_espectaculos,
+      icon: e.icono_espectaculos,
+    }));
+  }, [eventCat, catalog.deporteCategories, catalog.espectaculoCategories]);
 
   if (!open) return null;
 
@@ -69,7 +137,9 @@ export function SelfRegisterModal({
     availableCategories.find((c) => c.id === categoryId) || availableCategories[0];
 
   const modalTitle =
-    mode === 'stand'
+    editingEvent && mode === 'evento'
+      ? t.editEventTitle
+      : mode === 'stand'
       ? t.registerStandTitle
       : mode === 'aliado'
       ? t.registerAliadoTitle
@@ -107,6 +177,7 @@ export function SelfRegisterModal({
     setSubmitting(true);
     const broncePlan = catalog.plans.find((p) => p.slug === 'bronce') || catalog.plans[0];
     const nowIso = new Date().toISOString();
+    const creatorUuid = getOrCreateVisitorUuid();
 
     try {
       if (mode === 'stand') {
@@ -229,16 +300,59 @@ export function SelfRegisterModal({
         }
 
         onRegistered({ ...catalog, aliados: [newAliado, ...catalog.aliados] });
+      } else if (editingEvent) {
+        const startsAtIso = startsAt ? new Date(startsAt).toISOString() : editingEvent.starts_at;
+        const chosenType = eventType.trim() || eventCategoryOptions[0]?.value || editingEvent.event_type;
+        const updatedEvent: FairEvent = {
+          ...editingEvent,
+          category: eventCat,
+          event_type: chosenType,
+          name: name.trim(),
+          name_i18n: { ...editingEvent.name_i18n, es: name.trim() },
+          summary: summary.trim(),
+          summary_i18n: { ...editingEvent.summary_i18n, es: summary.trim() },
+          starts_at: startsAtIso,
+          location_detail: address.trim() || catalog.fair.location_municipality,
+          maps_url: mapsUrl.trim() || null,
+          logo_url: logoUrl.trim() || null,
+          imagen_referencial: refImageUrl.trim() || null,
+        };
+
+        if (isSupabaseConfigured && supabase && navigator.onLine && !editingEvent.id.startsWith('local_')) {
+          const { error } = await supabase
+            .from('events')
+            .update({
+              category: updatedEvent.category,
+              event_type: updatedEvent.event_type,
+              name: updatedEvent.name,
+              summary: updatedEvent.summary,
+              starts_at: updatedEvent.starts_at,
+              location_detail: updatedEvent.location_detail,
+              maps_url: updatedEvent.maps_url,
+              logo_url: updatedEvent.logo_url,
+              imagen_referencial: updatedEvent.imagen_referencial,
+            })
+            .eq('id', editingEvent.id)
+            .eq('creator_visitor_uuid', creatorUuid);
+
+          if (error) throw error;
+        }
+
+        onRegistered({
+          ...catalog,
+          events: catalog.events.map((ev) => (ev.id === updatedEvent.id ? updatedEvent : ev)),
+        });
       } else {
         const code = `EVT_${Date.now().toString().slice(-5)}`;
         const startsAtIso = startsAt ? new Date(startsAt).toISOString() : nowIso;
+        const chosenType = eventType.trim() || eventCategoryOptions[0]?.value || 'General';
         const newEvent: FairEvent = {
           id: `local_${code}`,
           fair_id: catalog.fair.id,
           venue_id: catalog.venues[0]?.id || '',
           code,
           category: eventCat,
-          event_type: eventType.trim() || 'General',
+          event_type: chosenType,
           name: name.trim(),
           name_i18n: { es: name.trim() },
           summary: summary.trim(),
@@ -248,6 +362,7 @@ export function SelfRegisterModal({
           maps_url: mapsUrl.trim() || null,
           es_oficial: false,
           approval_status: 'pendiente',
+          creator_visitor_uuid: creatorUuid,
           logo_url: logoUrl.trim() || null,
           imagen_referencial: refImageUrl.trim() || null,
         };
@@ -268,6 +383,7 @@ export function SelfRegisterModal({
               maps_url: newEvent.maps_url,
               es_oficial: false,
               approval_status: 'pendiente',
+              creator_visitor_uuid: creatorUuid,
               logo_url: newEvent.logo_url,
               imagen_referencial: newEvent.imagen_referencial,
               terms_accepted: true,
@@ -284,6 +400,9 @@ export function SelfRegisterModal({
         onRegistered({ ...catalog, events: [newEvent, ...catalog.events] });
       }
 
+      if (!editingEvent) {
+        resetForm();
+      }
       setSuccess(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Error al registrar');
@@ -325,14 +444,34 @@ export function SelfRegisterModal({
         {success ? (
           <div className="mt-6 rounded-[2rem] bg-emerald-50 p-6 text-center">
             <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-            <p className="mt-3 text-sm font-extrabold text-emerald-900">{t.registerSuccess}</p>
-            <button
-              type="button"
-              onClick={onClose}
-              className="mt-4 w-full rounded-2xl bg-slate-900 py-3 text-xs font-black uppercase text-white"
-            >
-              {t.close}
-            </button>
+            <p className="mt-3 text-sm font-extrabold text-emerald-900">
+              {editingEvent ? t.eventUpdatedSuccess : t.registerSuccess}
+            </p>
+            <div className="mt-4 flex gap-2">
+              {!editingEvent && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetForm();
+                    setSuccess(false);
+                  }}
+                  className="flex-1 rounded-2xl py-3 text-xs font-black uppercase shadow-sm active:scale-95"
+                  style={{
+                    backgroundColor: catalog.fair.theme_secondary,
+                    color: catalog.fair.theme_primary,
+                  }}
+                >
+                  {t.registerAddAnother}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 rounded-2xl bg-slate-900 py-3 text-xs font-black uppercase text-white"
+              >
+                {t.close}
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3">
@@ -396,22 +535,24 @@ export function SelfRegisterModal({
             )}
 
             {mode === 'evento' && (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2.5">
                 <select
                   value={eventCat}
-                  onChange={(e) => setEventCat(e.target.value as typeof eventCat)}
-                  className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800"
+                  onChange={(e) => {
+                    setEventCat(e.target.value as typeof eventCat);
+                    setEventType('');
+                  }}
+                  className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800"
                 >
-                  <option value="artistico">{t.catArtistico}</option>
-                  <option value="deportivo">{t.catDeportivo}</option>
+                  <option value="artistico">{t.catArtsBtn}</option>
+                  <option value="deportivo">{t.catSportsBtn}</option>
                   <option value="cultural">{t.catCultural}</option>
                 </select>
-                <input
-                  type="text"
-                  value={eventType}
-                  onChange={(e) => setEventType(e.target.value)}
-                  placeholder="Subtipo (ej. Concierto)"
-                  className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs"
+
+                <IconCategoryDropdown
+                  options={eventCategoryOptions}
+                  value={eventType || eventCategoryOptions[0]?.value || ''}
+                  onChange={setEventType}
                 />
               </div>
             )}
@@ -507,8 +648,8 @@ export function SelfRegisterModal({
               </>
             )}
 
-            {/* Logo URL / Upload */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2">
+            {/* Logo URL / Upload + 16:9 Referential Image */}
+            <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
               <p className="text-[11px] font-bold text-slate-700">{t.logoUrlLabel}</p>
               <div className="flex gap-2">
                 <input
@@ -530,7 +671,7 @@ export function SelfRegisterModal({
                 </label>
               </div>
 
-              <p className="pt-1 text-[11px] font-bold text-slate-700">{t.refImageUrlLabel}</p>
+              <p className="pt-1 text-[11px] font-bold text-slate-700">{t.refImageUrlLabel} (16:9)</p>
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -553,31 +694,33 @@ export function SelfRegisterModal({
             </div>
 
             {/* Terms & Disclaimer Acceptance */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-3">
-              <label className="flex cursor-pointer items-start gap-2 text-xs font-semibold text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={termsAccepted}
-                  onChange={(e) => setTermsAccepted(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-slate-900"
-                />
-                <span>{t.termsAcceptLabel}</span>
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowDisclaimer(!showDisclaimer)}
-                className="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-[#B91F1C] underline"
-              >
-                <FileText className="h-3 w-3" />
-                {t.termsReadLink}
-              </button>
-              {showDisclaimer && (
-                <div className="mt-2 rounded-xl bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-600">
-                  <p className="font-bold text-slate-800">{t.termsTitle}</p>
-                  <p className="mt-1">{t.termsBody}</p>
-                </div>
-              )}
-            </div>
+            {!editingEvent && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-3">
+                <label className="flex cursor-pointer items-start gap-2 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(e) => setTermsAccepted(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-slate-900"
+                  />
+                  <span>{t.termsAcceptLabel}</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowDisclaimer(!showDisclaimer)}
+                  className="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-[#B91F1C] underline"
+                >
+                  <FileText className="h-3 w-3" />
+                  {t.termsReadLink}
+                </button>
+                {showDisclaimer && (
+                  <div className="mt-2 rounded-xl bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-600">
+                    <p className="font-bold text-slate-800">{t.termsTitle}</p>
+                    <p className="mt-1">{t.termsBody}</p>
+                  </div>
+                )}
+              </div>
+            )}
 
             {errorMsg && <p className="text-xs font-bold text-red-600">{errorMsg}</p>}
 

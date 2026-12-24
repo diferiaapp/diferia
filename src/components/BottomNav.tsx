@@ -2,9 +2,11 @@ import { Globe, Handshake, Home, Store } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n/translations';
 import type { Language } from '../types';
 
+export type AppTab = 'home' | 'expo' | 'agenda' | 'deportes' | 'espectaculos' | 'journey' | 'aliados';
+
 interface BottomNavProps {
-  activeTab: 'home' | 'expo' | 'agenda' | 'journey' | 'aliados';
-  onChangeTab: (tab: 'home' | 'expo' | 'agenda' | 'journey' | 'aliados') => void;
+  activeTab: AppTab;
+  onChangeTab: (tab: AppTab) => void;
   onOpenFairs: () => void;
   lang: Language;
   primaryColor: string;
