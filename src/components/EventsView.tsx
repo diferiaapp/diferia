@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Calendar, Lock, MapPin, PlusCircle, Search } from 'lucide-react';
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
+import { formatEventDateRange } from '../lib/socialLinks';
 import {
   APP_LOGO_FALLBACK,
   type DeporteCategoria,
@@ -181,7 +182,7 @@ export function EventsView({
                 </div>
                 <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
                   <Calendar className="h-3.5 w-3.5" />
-                  {new Date(ev.starts_at).toLocaleDateString()}
+                  {formatEventDateRange(ev.starts_at, ev.ends_at)}
                 </span>
               </div>
 

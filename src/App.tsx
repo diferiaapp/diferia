@@ -4,9 +4,12 @@ import {
   Building2,
   Calendar,
   ChevronRight,
+  Globe,
   Handshake,
   IdCard,
+  Instagram,
   Lock,
+  MapPin,
   MessageCircle,
   Music,
   Newspaper,
@@ -48,6 +51,12 @@ import {
   toggleFavoriteStand,
 } from './lib/offlineDb';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
+import {
+  normalizeInstagramUrl,
+  normalizeMapsUrl,
+  normalizeWebUrl,
+  normalizeWhatsAppUrl,
+} from './lib/socialLinks';
 import {
   APP_LOGO_FALLBACK,
   type Fair,
@@ -236,13 +245,13 @@ export function App() {
 
   const todaysOfficialEvents = useMemo(() => {
     const now = new Date();
-    const y = now.getFullYear();
-    const m = now.getMonth();
-    const d = now.getDate();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
     return catalog.events.filter((ev) => {
       if (!ev.es_oficial) return false;
-      const dt = new Date(ev.starts_at);
-      return dt.getFullYear() === y && dt.getMonth() === m && dt.getDate() === d;
+      const startMs = new Date(ev.starts_at).getTime();
+      const endMs = ev.ends_at ? new Date(ev.ends_at).getTime() : startMs;
+      return startMs <= endOfToday && endMs >= startOfToday;
     });
   }, [catalog.events]);
 
@@ -468,7 +477,7 @@ export function App() {
                   {catalog.diGuiskiTrending.map((item) => (
                     <a
                       key={item.id}
-                      href={item.di_guiski_url}
+                      href={item.di_guiski_url || fair.di_guiski_url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="relative flex aspect-[3/4] w-64 shrink-0 flex-col justify-between overflow-hidden rounded-[2.2rem] border border-slate-200/80 bg-slate-900 p-4 text-white shadow-xl transition hover:scale-[1.02] active:scale-95"
@@ -528,16 +537,6 @@ export function App() {
                     }}
                     className="h-full w-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                  <span
-                    className="absolute bottom-3 right-3 rounded-full px-3 py-1 text-[10px] font-black uppercase shadow-md"
-                    style={{
-                      backgroundColor: fair.theme_secondary,
-                      color: fair.theme_primary,
-                    }}
-                  >
-                    TRAVELFEST +58 ↗
-                  </span>
                 </div>
               </a>
             </section>
@@ -562,7 +561,7 @@ export function App() {
                       onClick={() => setNewsTypeFilter('all')}
                       className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
                         newsTypeFilter === 'all'
-                          ? 'bg-slate-900 text-white'
+                          ? 'bg-emerald-500 text-white shadow-xs'
                           : 'bg-white text-slate-600 shadow-xs'
                       }`}
                     >
@@ -756,18 +755,87 @@ export function App() {
 
             {activeExpo ? (
               <>
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
-                  <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
-                    <span>
-                      {t.organizerLabel}: {activeExpo.organizer_name}
-                    </span>
-                    <span>
-                      {activeExpo.start_date} → {activeExpo.end_date}
-                    </span>
+                <div className="overflow-hidden rounded-[2rem] border border-slate-200/80 bg-white shadow-sm">
+                  {activeExpo.poster_url && (
+                    <div className="aspect-video w-full bg-[#FAF8F5]">
+                      <img
+                        src={activeExpo.poster_url}
+                        alt={pickI18n(activeExpo.name, activeExpo.name_i18n, lang)}
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="p-3.5">
+                    <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
+                      <span>
+                        {t.organizerLabel}: {activeExpo.organizer_name}
+                      </span>
+                      <span>
+                        {activeExpo.start_date} → {activeExpo.end_date}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {pickI18n(activeExpo.summary, activeExpo.summary_i18n, lang)}
+                    </p>
+                    {(activeExpo.instagram_cta ||
+                      activeExpo.whatsapp ||
+                      activeExpo.pagina_cta ||
+                      activeExpo.direccion_expo) && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
+                        {normalizeInstagramUrl(activeExpo.instagram_cta) && (
+                          <a
+                            href={normalizeInstagramUrl(activeExpo.instagram_cta)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Instagram"
+                            aria-label="Instagram"
+                            className="flex h-8 w-8 items-center justify-center rounded-xl bg-pink-50 text-pink-600 transition hover:bg-pink-100 active:scale-95"
+                          >
+                            <Instagram className="h-4 w-4" />
+                          </a>
+                        )}
+                        {normalizeWhatsAppUrl(activeExpo.whatsapp) && (
+                          <a
+                            href={normalizeWhatsAppUrl(activeExpo.whatsapp)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="WhatsApp"
+                            aria-label="WhatsApp"
+                            className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition hover:bg-emerald-100 active:scale-95"
+                          >
+                            <MessageCircle className="h-4 w-4" />
+                          </a>
+                        )}
+                        {normalizeWebUrl(activeExpo.pagina_cta) && (
+                          <a
+                            href={normalizeWebUrl(activeExpo.pagina_cta)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Web"
+                            aria-label="Web"
+                            className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-600 transition hover:bg-sky-100 active:scale-95"
+                          >
+                            <Globe className="h-4 w-4" />
+                          </a>
+                        )}
+                        {normalizeMapsUrl(activeExpo.direccion_expo) && (
+                          <a
+                            href={normalizeMapsUrl(activeExpo.direccion_expo)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Google Maps"
+                            aria-label="Google Maps"
+                            className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-50 text-[#B91F1C] transition hover:bg-red-100 active:scale-95"
+                          >
+                            <MapPin className="h-4 w-4" />
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {pickI18n(activeExpo.summary, activeExpo.summary_i18n, lang)}
-                  </p>
                 </div>
 
                 {visibleVenues.length > 0 && (
@@ -777,7 +845,7 @@ export function App() {
                       onClick={() => setSelectedVenueId('all')}
                       className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
                         selectedVenueId === 'all'
-                          ? 'bg-slate-900 text-white'
+                          ? 'bg-emerald-500 text-white shadow-xs'
                           : 'bg-white text-slate-600 shadow-xs'
                       }`}
                     >
@@ -790,7 +858,7 @@ export function App() {
                         onClick={() => setSelectedVenueId(v.id)}
                         className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
                           selectedVenueId === v.id
-                            ? 'bg-slate-900 text-white'
+                            ? 'bg-emerald-500 text-white shadow-xs'
                             : 'bg-white text-slate-600 shadow-xs'
                         }`}
                       >
@@ -1131,6 +1199,8 @@ export function App() {
       <EventDetailModal
         event={selectedEvent}
         fair={fair}
+        estados={catalog.estados}
+        municipios={catalog.municipios}
         lang={lang}
         onClose={() => setSelectedEvent(null)}
         onEdit={(ev) => {

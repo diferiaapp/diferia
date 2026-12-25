@@ -53,10 +53,14 @@ export function SelfRegisterModal({
   const [eventCat, setEventCat] = useState<'artistico' | 'deportivo' | 'cultural'>(defaultEventCategory);
   const [eventType, setEventType] = useState('');
   const [startsAt, setStartsAt] = useState('');
+  const [endsAt, setEndsAt] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [email, setEmail] = useState('');
-  const [social, setSocial] = useState('');
+  const [instagramCta, setInstagramCta] = useState('');
+  const [tiktokCta, setTiktokCta] = useState('');
+  const [paginaCta, setPaginaCta] = useState('');
+  const [correoCta, setCorreoCta] = useState('');
   const [address, setAddress] = useState('');
+  const [estadoId, setEstadoId] = useState(catalog.fair.estado_id || catalog.estados[0]?.id || '');
   const [municipioId, setMunicipioId] = useState(catalog.fair.municipio_id || catalog.municipios[0]?.id || '');
   const [mapsUrl, setMapsUrl] = useState('');
   const [schedule, setSchedule] = useState('');
@@ -78,10 +82,15 @@ export function SelfRegisterModal({
     setStandNumber('');
     setEventType('');
     setStartsAt('');
+    setEndsAt('');
     setWhatsapp('');
-    setEmail('');
-    setSocial('');
+    setInstagramCta('');
+    setTiktokCta('');
+    setPaginaCta('');
+    setCorreoCta('');
     setAddress('');
+    setEstadoId(catalog.fair.estado_id || catalog.estados[0]?.id || '');
+    setMunicipioId(catalog.fair.municipio_id || '');
     setMapsUrl('');
     setSchedule('');
     setLogoUrl('');
@@ -100,6 +109,13 @@ export function SelfRegisterModal({
       setEventCat(editingEvent.category);
       setEventType(editingEvent.event_type);
       setStartsAt(toDatetimeLocalValue(editingEvent.starts_at));
+      setEndsAt(toDatetimeLocalValue(editingEvent.ends_at || undefined));
+      setEstadoId(editingEvent.estado_id || catalog.fair.estado_id || catalog.estados[0]?.id || '');
+      setMunicipioId(editingEvent.municipio_id || catalog.fair.municipio_id || '');
+      setInstagramCta(editingEvent.instagram_cta || '');
+      setTiktokCta(editingEvent.tiktok_cta || '');
+      setPaginaCta(editingEvent.pagina_cta || '');
+      setCorreoCta(editingEvent.correo_cta || '');
       setAddress(editingEvent.location_detail || '');
       setMapsUrl(editingEvent.maps_url || '');
       setLogoUrl(editingEvent.logo_url || '');
@@ -110,6 +126,12 @@ export function SelfRegisterModal({
       setEventCat(defaultEventCategory);
     }
   }, [open, mode, editingEvent, defaultEventCategory]);
+
+  const filteredMunicipios = useMemo(() => {
+    const targetEstadoId = mode === 'evento' ? estadoId : catalog.fair.estado_id;
+    if (!targetEstadoId) return catalog.municipios;
+    return catalog.municipios.filter((m) => m.estado_id === targetEstadoId);
+  }, [catalog.municipios, catalog.fair.estado_id, estadoId, mode]);
 
   const availableCategories = useMemo(() => {
     if (mode === 'evento') return [];
@@ -173,6 +195,10 @@ export function SelfRegisterModal({
       return;
     }
     if (!name.trim()) return;
+    if (mode === 'evento' && startsAt && endsAt && new Date(endsAt) < new Date(startsAt)) {
+      setErrorMsg('La fecha y hora de fin debe ser posterior al inicio.');
+      return;
+    }
 
     setSubmitting(true);
     const broncePlan = catalog.plans.find((p) => p.slug === 'bronce') || catalog.plans[0];
@@ -199,8 +225,12 @@ export function SelfRegisterModal({
           summary: summary.trim(),
           summary_i18n: { es: summary.trim() },
           whatsapp: whatsapp.trim(),
-          email: email.trim() || undefined,
-          social_1: social.trim() || undefined,
+          email: correoCta.trim() || undefined,
+          social_1: instagramCta.trim() || undefined,
+          instagram_cta: instagramCta.trim() || null,
+          tiktok_cta: tiktokCta.trim() || null,
+          pagina_cta: paginaCta.trim() || null,
+          correo_cta: correoCta.trim() || null,
           logo_url: logoUrl.trim() || null,
           imagen_referencial: refImageUrl.trim() || null,
           is_featured: false,
@@ -224,6 +254,10 @@ export function SelfRegisterModal({
               whatsapp: newStand.whatsapp,
               email: newStand.email || null,
               social_1: newStand.social_1 || null,
+              instagram_cta: newStand.instagram_cta,
+              tiktok_cta: newStand.tiktok_cta,
+              pagina_cta: newStand.pagina_cta,
+              correo_cta: newStand.correo_cta,
               logo_url: newStand.logo_url,
               imagen_referencial: newStand.imagen_referencial,
               approval_status: 'pendiente',
@@ -254,8 +288,12 @@ export function SelfRegisterModal({
           nombre: name.trim(),
           resumen: summary.trim(),
           whatsapp: whatsapp.trim(),
-          email: email.trim() || null,
-          red_social: social.trim() || null,
+          email: correoCta.trim() || null,
+          red_social: instagramCta.trim() || null,
+          instagram_cta: instagramCta.trim() || null,
+          tiktok_cta: tiktokCta.trim() || null,
+          pagina_cta: paginaCta.trim() || null,
+          correo_cta: correoCta.trim() || null,
           direccion: address.trim() || null,
           maps_url: mapsUrl.trim() || null,
           horario: schedule.trim() || null,
@@ -281,6 +319,10 @@ export function SelfRegisterModal({
               whatsapp: newAliado.whatsapp,
               email: newAliado.email,
               red_social: newAliado.red_social,
+              instagram_cta: newAliado.instagram_cta,
+              tiktok_cta: newAliado.tiktok_cta,
+              pagina_cta: newAliado.pagina_cta,
+              correo_cta: newAliado.correo_cta,
               direccion: newAliado.direccion,
               maps_url: newAliado.maps_url,
               horario: newAliado.horario,
@@ -302,6 +344,7 @@ export function SelfRegisterModal({
         onRegistered({ ...catalog, aliados: [newAliado, ...catalog.aliados] });
       } else if (editingEvent) {
         const startsAtIso = startsAt ? new Date(startsAt).toISOString() : editingEvent.starts_at;
+        const endsAtIso = endsAt ? new Date(endsAt).toISOString() : null;
         const chosenType = eventType.trim() || eventCategoryOptions[0]?.value || editingEvent.event_type;
         const updatedEvent: FairEvent = {
           ...editingEvent,
@@ -312,8 +355,15 @@ export function SelfRegisterModal({
           summary: summary.trim(),
           summary_i18n: { ...editingEvent.summary_i18n, es: summary.trim() },
           starts_at: startsAtIso,
+          ends_at: endsAtIso,
+          estado_id: estadoId || null,
+          municipio_id: municipioId || null,
           location_detail: address.trim() || catalog.fair.location_municipality,
           maps_url: mapsUrl.trim() || null,
+          instagram_cta: instagramCta.trim() || null,
+          tiktok_cta: tiktokCta.trim() || null,
+          pagina_cta: paginaCta.trim() || null,
+          correo_cta: correoCta.trim() || null,
           logo_url: logoUrl.trim() || null,
           imagen_referencial: refImageUrl.trim() || null,
         };
@@ -327,8 +377,15 @@ export function SelfRegisterModal({
               name: updatedEvent.name,
               summary: updatedEvent.summary,
               starts_at: updatedEvent.starts_at,
+              ends_at: updatedEvent.ends_at,
+              estado_id: updatedEvent.estado_id,
+              municipio_id: updatedEvent.municipio_id,
               location_detail: updatedEvent.location_detail,
               maps_url: updatedEvent.maps_url,
+              instagram_cta: updatedEvent.instagram_cta,
+              tiktok_cta: updatedEvent.tiktok_cta,
+              pagina_cta: updatedEvent.pagina_cta,
+              correo_cta: updatedEvent.correo_cta,
               logo_url: updatedEvent.logo_url,
               imagen_referencial: updatedEvent.imagen_referencial,
             })
@@ -345,6 +402,7 @@ export function SelfRegisterModal({
       } else {
         const code = `EVT_${Date.now().toString().slice(-5)}`;
         const startsAtIso = startsAt ? new Date(startsAt).toISOString() : nowIso;
+        const endsAtIso = endsAt ? new Date(endsAt).toISOString() : null;
         const chosenType = eventType.trim() || eventCategoryOptions[0]?.value || 'General';
         const newEvent: FairEvent = {
           id: `local_${code}`,
@@ -358,8 +416,15 @@ export function SelfRegisterModal({
           summary: summary.trim(),
           summary_i18n: { es: summary.trim() },
           starts_at: startsAtIso,
+          ends_at: endsAtIso,
+          estado_id: estadoId || null,
+          municipio_id: municipioId || null,
           location_detail: address.trim() || catalog.fair.location_municipality,
           maps_url: mapsUrl.trim() || null,
+          instagram_cta: instagramCta.trim() || null,
+          tiktok_cta: tiktokCta.trim() || null,
+          pagina_cta: paginaCta.trim() || null,
+          correo_cta: correoCta.trim() || null,
           es_oficial: false,
           approval_status: 'pendiente',
           creator_visitor_uuid: creatorUuid,
@@ -379,8 +444,15 @@ export function SelfRegisterModal({
               name: newEvent.name,
               summary: newEvent.summary,
               starts_at: newEvent.starts_at,
+              ends_at: newEvent.ends_at,
+              estado_id: newEvent.estado_id,
+              municipio_id: newEvent.municipio_id,
               location_detail: newEvent.location_detail,
               maps_url: newEvent.maps_url,
+              instagram_cta: newEvent.instagram_cta,
+              tiktok_cta: newEvent.tiktok_cta,
+              pagina_cta: newEvent.pagina_cta,
+              correo_cta: newEvent.correo_cta,
               es_oficial: false,
               approval_status: 'pendiente',
               creator_visitor_uuid: creatorUuid,
@@ -467,7 +539,7 @@ export function SelfRegisterModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 rounded-2xl bg-slate-900 py-3 text-xs font-black uppercase text-white"
+                className="flex-1 rounded-2xl bg-emerald-500 py-3 text-xs font-black uppercase text-white shadow-sm transition hover:bg-emerald-600 active:scale-95"
               >
                 {t.close}
               </button>
@@ -567,13 +639,31 @@ export function SelfRegisterModal({
             />
 
             {mode === 'evento' && (
-              <input
-                type="datetime-local"
-                required
-                value={startsAt}
-                onChange={(e) => setStartsAt(e.target.value)}
-                className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700"
-              />
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block px-1 text-[10px] font-bold uppercase text-slate-500">
+                    Inicio *
+                  </label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={startsAt}
+                    onChange={(e) => setStartsAt(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block px-1 text-[10px] font-bold uppercase text-slate-500">
+                    Fin (opcional · varios días)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={endsAt}
+                    onChange={(e) => setEndsAt(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700"
+                  />
+                </div>
+              </div>
             )}
 
             <textarea
@@ -586,42 +676,95 @@ export function SelfRegisterModal({
             />
 
             {mode !== 'evento' && (
-              <>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="tel"
-                    required
-                    value={whatsapp}
-                    onChange={(e) => setWhatsapp(e.target.value)}
-                    placeholder="WhatsApp (58414...) *"
-                    className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs"
-                  />
-                  <input
-                    type="text"
-                    value={social}
-                    onChange={(e) => setSocial(e.target.value)}
-                    placeholder="Instagram / Web"
-                    className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs"
-                  />
-                </div>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email (opcional)"
-                  className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
-                />
-              </>
+              <input
+                type="tel"
+                required
+                value={whatsapp}
+                onChange={(e) => setWhatsapp(e.target.value)}
+                placeholder="WhatsApp (58414...) *"
+                className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
+              />
             )}
 
-            {mode === 'aliado' && catalog.municipios.length > 0 && (
+            {/* Identidad en Internet (4 líneas separadas) */}
+            <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-white/80 p-3">
+              <p className="text-[11px] font-black uppercase tracking-wider text-slate-600">
+                Identidad en Internet
+              </p>
+              <input
+                type="text"
+                required
+                value={instagramCta}
+                onChange={(e) => setInstagramCta(e.target.value)}
+                placeholder="Instagram (obligatorio · @usuario o URL) *"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs"
+              />
+              <input
+                type="text"
+                value={tiktokCta}
+                onChange={(e) => setTiktokCta(e.target.value)}
+                placeholder="TikTok (opcional · @usuario o URL)"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs"
+              />
+              <input
+                type="text"
+                value={paginaCta}
+                onChange={(e) => setPaginaCta(e.target.value)}
+                placeholder="Página web (opcional · https://...)"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs"
+              />
+              <input
+                type="email"
+                required
+                value={correoCta}
+                onChange={(e) => setCorreoCta(e.target.value)}
+                placeholder="Correo electrónico (obligatorio) *"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs"
+              />
+            </div>
+
+            {mode === 'evento' && catalog.estados.length > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={estadoId}
+                  onChange={(e) => {
+                    const nextEstado = e.target.value;
+                    setEstadoId(nextEstado);
+                    const firstMun = catalog.municipios.find((m) => m.estado_id === nextEstado);
+                    setMunicipioId(firstMun?.id || '');
+                  }}
+                  className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800"
+                >
+                  <option value="">Estado *</option>
+                  {catalog.estados.map((est) => (
+                    <option key={est.id} value={est.id}>
+                      {est.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={municipioId}
+                  onChange={(e) => setMunicipioId(e.target.value)}
+                  className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800"
+                >
+                  <option value="">Municipio</option>
+                  {filteredMunicipios.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {mode === 'aliado' && filteredMunicipios.length > 0 && (
               <select
                 value={municipioId}
                 onChange={(e) => setMunicipioId(e.target.value)}
                 className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800"
               >
                 <option value="">Selecciona municipio ({catalog.fair.location_state})</option>
-                {catalog.municipios.map((m) => (
+                {filteredMunicipios.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
                   </option>
@@ -648,7 +791,7 @@ export function SelfRegisterModal({
               </>
             )}
 
-            {/* Logo URL / Upload + 16:9 Referential Image */}
+            {/* Logo URL / Upload + 16:9 Referential Image with Thumbnails */}
             <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
               <p className="text-[11px] font-bold text-slate-700">{t.logoUrlLabel}</p>
               <div className="flex gap-2">
@@ -659,7 +802,7 @@ export function SelfRegisterModal({
                   placeholder="https://..."
                   className="flex-1 rounded-xl border border-slate-200 bg-[#FAF8F5] px-3 py-2 text-xs"
                 />
-                <label className="flex cursor-pointer items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-[11px] font-bold text-white">
+                <label className="flex cursor-pointer items-center gap-1 rounded-xl bg-emerald-500 px-3 py-2 text-[11px] font-bold text-white shadow-xs transition hover:bg-emerald-600 active:scale-95">
                   <ImagePlus className="h-3.5 w-3.5" />
                   <span>{uploadingLogo ? '...' : 'Subir'}</span>
                   <input
@@ -670,6 +813,23 @@ export function SelfRegisterModal({
                   />
                 </label>
               </div>
+              {logoUrl.trim() && (
+                <div className="flex items-center gap-2 pt-1">
+                  <img
+                    src={logoUrl}
+                    alt="Logo preview"
+                    className="h-14 w-14 rounded-xl border border-slate-200 bg-[#FAF8F5] object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setLogoUrl('')}
+                    className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-200"
+                  >
+                    <X className="h-3 w-3" />
+                    Quitar
+                  </button>
+                </div>
+              )}
 
               <p className="pt-1 text-[11px] font-bold text-slate-700">{t.refImageUrlLabel} (16:9)</p>
               <div className="flex gap-2">
@@ -680,7 +840,7 @@ export function SelfRegisterModal({
                   placeholder="https://..."
                   className="flex-1 rounded-xl border border-slate-200 bg-[#FAF8F5] px-3 py-2 text-xs"
                 />
-                <label className="flex cursor-pointer items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-[11px] font-bold text-white">
+                <label className="flex cursor-pointer items-center gap-1 rounded-xl bg-emerald-500 px-3 py-2 text-[11px] font-bold text-white shadow-xs transition hover:bg-emerald-600 active:scale-95">
                   <ImagePlus className="h-3.5 w-3.5" />
                   <span>{uploadingRef ? '...' : 'Subir'}</span>
                   <input
@@ -691,6 +851,23 @@ export function SelfRegisterModal({
                   />
                 </label>
               </div>
+              {refImageUrl.trim() && (
+                <div className="space-y-1.5 pt-1">
+                  <img
+                    src={refImageUrl}
+                    alt="Referential preview"
+                    className="aspect-video w-full max-w-[240px] rounded-xl border border-slate-200 bg-[#FAF8F5] object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setRefImageUrl('')}
+                    className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-200"
+                  >
+                    <X className="h-3 w-3" />
+                    Quitar
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Terms & Disclaimer Acceptance */}

@@ -135,7 +135,7 @@ export function HeaderAndDrawer({
                   onClick={() => onChangeLang(code)}
                   className={`flex items-center gap-1 rounded-full px-1.5 py-1 text-[10px] font-black uppercase transition ${
                     lang === code
-                      ? 'bg-slate-900 text-white shadow-sm'
+                      ? 'bg-emerald-500 text-white shadow-sm'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
@@ -338,7 +338,7 @@ export function HeaderAndDrawer({
                     setDrawerOpen(false);
                     onOpenAdmin();
                   }}
-                  className="flex w-full items-center gap-3 rounded-2xl bg-slate-900 px-3.5 py-2.5 text-left text-sm font-bold text-white"
+                  className="flex w-full items-center gap-3 rounded-2xl bg-emerald-500 px-3.5 py-2.5 text-left text-sm font-bold text-white shadow-sm transition hover:bg-emerald-600"
                 >
                   <ShieldCheck className="h-4 w-4 text-[#EDBBA4]" />
                   {t.standAdminAccess}

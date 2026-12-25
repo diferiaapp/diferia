@@ -133,7 +133,7 @@ export function AliadosView({
             onClick={() => setSelectedMunicipioId('all')}
             className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
               selectedMunicipioId === 'all'
-                ? 'bg-slate-900 text-white'
+                ? 'bg-emerald-500 text-white shadow-xs'
                 : 'bg-white text-slate-600 shadow-xs'
             }`}
           >

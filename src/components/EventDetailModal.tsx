@@ -1,27 +1,45 @@
 import { Calendar, MapPin, Pencil, ShieldCheck, Trash2, X } from 'lucide-react';
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
 import { getOrCreateVisitorUuid } from '../lib/offlineDb';
-import { APP_LOGO_FALLBACK, type Fair, type FairEvent, type Language } from '../types';
+import { formatEventDateRange } from '../lib/socialLinks';
+import {
+  APP_LOGO_FALLBACK,
+  type EstadoVe,
+  type Fair,
+  type FairEvent,
+  type Language,
+  type MunicipioVe,
+} from '../types';
+import { InternetIdentityLinks } from './InternetIdentityLinks';
 
 interface EventDetailModalProps {
   event: FairEvent | null;
   fair: Fair;
+  estados?: EstadoVe[];
+  municipios?: MunicipioVe[];
   lang: Language;
   onClose: () => void;
   onEdit?: (event: FairEvent) => void;
   onDelete?: (event: FairEvent) => void;
 }
 
-export function buildEventMapsUrl(event: FairEvent, fair: Fair): string | null {
+export function buildEventMapsUrl(
+  event: FairEvent,
+  fair: Fair,
+  estadoName?: string,
+  municipioName?: string
+): string | null {
   if (event.maps_url) return event.maps_url;
   if (!event.location_detail) return null;
-  const query = `${event.location_detail}, ${fair.location_municipality}, ${fair.location_state}, Venezuela`;
+  const query = `${event.location_detail}, ${municipioName || fair.location_municipality}, ${estadoName || fair.location_state}, Venezuela`;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
 export function EventDetailModal({
   event,
   fair,
+  estados = [],
+  municipios = [],
   lang,
   onClose,
   onEdit,
@@ -29,7 +47,10 @@ export function EventDetailModal({
 }: EventDetailModalProps) {
   if (!event) return null;
   const t = TRANSLATIONS[lang];
-  const mapsUrl = buildEventMapsUrl(event, fair);
+  const estadoName = estados.find((e) => e.id === event.estado_id)?.name;
+  const municipioName = municipios.find((m) => m.id === event.municipio_id)?.name;
+  const geoSuffix = [municipioName, estadoName].filter(Boolean).join(', ');
+  const mapsUrl = buildEventMapsUrl(event, fair, estadoName, municipioName);
   const currentUuid = getOrCreateVisitorUuid();
   const isCreator = Boolean(event.creator_visitor_uuid && event.creator_visitor_uuid === currentUuid);
 
@@ -100,20 +121,26 @@ export function EventDetailModal({
         <div className="mt-4 space-y-2 rounded-2xl border border-slate-200/80 bg-white p-4 text-xs text-slate-600">
           <p className="flex items-center gap-2 font-bold text-slate-800">
             <Calendar className="h-4 w-4 shrink-0 text-slate-500" />
-            <span>
-              {new Date(event.starts_at).toLocaleDateString()} ·{' '}
-              {new Date(event.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </span>
+            <span>{formatEventDateRange(event.starts_at, event.ends_at)}</span>
           </p>
-          {event.location_detail && (
+          {(event.location_detail || geoSuffix) && (
             <p className="flex items-start gap-2 font-medium">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#B91F1C]" />
-              <span>{event.location_detail}</span>
+              <span>
+                {[event.location_detail, geoSuffix].filter(Boolean).join(' · ')}
+              </span>
             </p>
           )}
         </div>
 
         <div className="mt-4 space-y-2.5">
+          <InternetIdentityLinks
+            instagram={event.instagram_cta}
+            tiktok={event.tiktok_cta}
+            web={event.pagina_cta}
+            email={event.correo_cta}
+          />
+
           {mapsUrl && (
             <a
               href={mapsUrl}
@@ -133,7 +160,7 @@ export function EventDetailModal({
                 <button
                   type="button"
                   onClick={() => onEdit(event)}
-                  className="flex items-center justify-center gap-1.5 rounded-2xl bg-slate-900 py-3 text-xs font-black uppercase text-white active:scale-95"
+                  className="flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-500 py-3 text-xs font-black uppercase text-white shadow-sm transition hover:bg-emerald-600 active:scale-95"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   {t.editEventBtn}

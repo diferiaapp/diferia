@@ -1,7 +1,5 @@
 import {
   Clock,
-  ExternalLink,
-  Globe,
   Mail,
   MapPin,
   MessageCircle,
@@ -18,6 +16,7 @@ import {
   type Plan,
   type Sponsor,
 } from '../types';
+import { InternetIdentityLinks } from './InternetIdentityLinks';
 
 interface AliadoDetailModalProps {
   aliado: FairAliado | null;
@@ -57,12 +56,6 @@ export function AliadoDetailModal({
     ? `https://wa.me/${aliado.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(
         `Hola ${aliado.nombre}, te contacto desde ¡Di Feria! (${fair.code}).`
       )}`
-    : null;
-
-  const socialUrl = aliado.red_social
-    ? aliado.red_social.startsWith('http')
-      ? aliado.red_social
-      : `https://instagram.com/${aliado.red_social.replace(/^@/, '')}`
     : null;
 
   return (
@@ -157,9 +150,9 @@ export function AliadoDetailModal({
               href={mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-md transition active:scale-95"
+              className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-md transition hover:bg-emerald-600 active:scale-95"
             >
-              <MapPin className="h-4 w-4 text-[#EDBBA4]" />
+              <MapPin className="h-4 w-4" />
               {t.openInMaps}
             </a>
           )}
@@ -176,18 +169,12 @@ export function AliadoDetailModal({
             </a>
           )}
 
-          {socialUrl && (
-            <a
-              href={socialUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-800 shadow-2xs transition active:scale-95"
-            >
-              <Globe className="h-4 w-4" />
-              {aliado.red_social}
-              <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
-            </a>
-          )}
+          <InternetIdentityLinks
+            instagram={aliado.instagram_cta || aliado.red_social}
+            tiktok={aliado.tiktok_cta}
+            web={aliado.pagina_cta}
+            email={aliado.correo_cta || aliado.email}
+          />
 
           {aliado.di_guiski_url && (
             <a

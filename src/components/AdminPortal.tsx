@@ -295,7 +295,7 @@ export function AdminPortal({ catalog, lang, onBack, onCatalogUpdated }: AdminPo
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
                     activeTab === tab.id
-                      ? 'bg-slate-900 text-white'
+                      ? 'bg-emerald-500 text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
@@ -374,7 +374,7 @@ export function AdminPortal({ catalog, lang, onBack, onCatalogUpdated }: AdminPo
               <button
                 type="button"
                 onClick={handleExportCsv}
-                className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white"
+                className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-600"
               >
                 <Download className="h-3.5 w-3.5" />
                 {t.exportCsv}

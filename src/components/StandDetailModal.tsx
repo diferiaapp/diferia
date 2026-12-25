@@ -29,6 +29,7 @@ import {
   type Sponsor,
   type Stand,
 } from '../types';
+import { InternetIdentityLinks } from './InternetIdentityLinks';
 
 interface StandDetailModalProps {
   stand: Stand | null;
@@ -337,6 +338,16 @@ export function StandDetailModal({
           </div>
         )}
 
+        {/* Internet Identity Links */}
+        <div className="mt-4">
+          <InternetIdentityLinks
+            instagram={activeStand.instagram_cta || activeStand.social_1}
+            tiktok={activeStand.tiktok_cta}
+            web={activeStand.pagina_cta || activeStand.social_2}
+            email={activeStand.correo_cta || activeStand.email}
+          />
+        </div>
+
         {/* Pending Approval Block Notice */}
         {isPendingApproval && (
           <div className="mt-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-xs font-bold text-red-700">
@@ -410,7 +421,7 @@ export function StandDetailModal({
                 <button
                   type="button"
                   onClick={() => resolveScannedCode(manualCode || activeStand.code)}
-                  className="rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-black uppercase text-white active:scale-95"
+                  className="rounded-2xl bg-emerald-500 px-4 py-2.5 text-xs font-black uppercase text-white shadow-xs transition hover:bg-emerald-600 active:scale-95"
                 >
                   {t.scanGo}
                 </button>
@@ -463,7 +474,7 @@ export function StandDetailModal({
                   type="button"
                   disabled={!hasBusinessCard}
                   onClick={() => void handleSendCardWhatsApp('business')}
-                  className="flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-sm active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+                  className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-sm transition hover:bg-emerald-600 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
                 >
                   {!hasBusinessCard ? (
                     <Lock className="h-4 w-4" />
@@ -513,7 +524,7 @@ export function StandDetailModal({
                 <button
                   type="button"
                   onClick={() => void handleSaveNote()}
-                  className="flex-1 rounded-xl bg-slate-900 py-2 text-[11px] font-black uppercase tracking-wider text-white active:scale-95"
+                  className="flex-1 rounded-xl bg-emerald-500 py-2 text-[11px] font-black uppercase tracking-wider text-white shadow-xs transition hover:bg-emerald-600 active:scale-95"
                 >
                   {t.saveNote}
                 </button>

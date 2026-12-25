@@ -4,7 +4,6 @@ import type {
   FairCatalog,
   FavoriteStand,
   Language,
-  MunicipioVe,
   RaffleTicket,
   Stand,
   StandLead,
@@ -255,9 +254,7 @@ export async function refreshCatalogFromSupabase(preferredFairId?: string | null
       trendingRes,
     ] = await Promise.all([
       supabase.from('plans').select('*').order('sort_order'),
-      activeFair.estado_id
-        ? supabase.from('municipios_ve').select('*').eq('estado_id', activeFair.estado_id).order('name')
-        : Promise.resolve({ data: [] as MunicipioVe[], error: null }),
+      supabase.from('municipios_ve').select('*').order('name'),
       supabase.from('sponsors').select('*').eq('fair_id', activeFair.id),
       supabase.from('fairs_expos').select('*').eq('fair_id', activeFair.id).eq('is_active', true).order('sort_order'),
       supabase.from('venues').select('*').eq('fair_id', activeFair.id).order('sort_order'),
