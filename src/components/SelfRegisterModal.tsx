@@ -52,6 +52,7 @@ export function SelfRegisterModal({
   const [aliadoTipo, setAliadoTipo] = useState<'empresa' | 'servicio' | 'producto' | 'evento'>('empresa');
   const [eventCat, setEventCat] = useState<'artistico' | 'deportivo' | 'cultural'>(defaultEventCategory);
   const [eventType, setEventType] = useState('');
+  const [esOficial, setEsOficial] = useState(false);
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
@@ -81,6 +82,7 @@ export function SelfRegisterModal({
     setCategoryId('');
     setStandNumber('');
     setEventType('');
+    setEsOficial(false);
     setStartsAt('');
     setEndsAt('');
     setWhatsapp('');
@@ -108,6 +110,7 @@ export function SelfRegisterModal({
       setSummary(editingEvent.summary);
       setEventCat(editingEvent.category);
       setEventType(editingEvent.event_type);
+      setEsOficial(Boolean(editingEvent.es_oficial));
       setStartsAt(toDatetimeLocalValue(editingEvent.starts_at));
       setEndsAt(toDatetimeLocalValue(editingEvent.ends_at || undefined));
       setEstadoId(editingEvent.estado_id || catalog.fair.estado_id || catalog.estados[0]?.id || '');
@@ -366,6 +369,7 @@ export function SelfRegisterModal({
           correo_cta: correoCta.trim() || null,
           logo_url: logoUrl.trim() || null,
           imagen_referencial: refImageUrl.trim() || null,
+          es_oficial: esOficial,
         };
 
         if (isSupabaseConfigured && supabase && navigator.onLine && !editingEvent.id.startsWith('local_')) {
@@ -388,6 +392,7 @@ export function SelfRegisterModal({
               correo_cta: updatedEvent.correo_cta,
               logo_url: updatedEvent.logo_url,
               imagen_referencial: updatedEvent.imagen_referencial,
+              es_oficial: updatedEvent.es_oficial,
             })
             .eq('id', editingEvent.id)
             .eq('creator_visitor_uuid', creatorUuid);
@@ -425,7 +430,7 @@ export function SelfRegisterModal({
           tiktok_cta: tiktokCta.trim() || null,
           pagina_cta: paginaCta.trim() || null,
           correo_cta: correoCta.trim() || null,
-          es_oficial: false,
+          es_oficial: esOficial,
           approval_status: 'pendiente',
           creator_visitor_uuid: creatorUuid,
           logo_url: logoUrl.trim() || null,
@@ -453,7 +458,7 @@ export function SelfRegisterModal({
               tiktok_cta: newEvent.tiktok_cta,
               pagina_cta: newEvent.pagina_cta,
               correo_cta: newEvent.correo_cta,
-              es_oficial: false,
+              es_oficial: esOficial,
               approval_status: 'pendiente',
               creator_visitor_uuid: creatorUuid,
               logo_url: newEvent.logo_url,
@@ -626,6 +631,23 @@ export function SelfRegisterModal({
                   value={eventType || eventCategoryOptions[0]?.value || ''}
                   onChange={setEventType}
                 />
+
+                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5">
+                  <input
+                    type="checkbox"
+                    checked={esOficial}
+                    onChange={(e) => setEsOficial(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <div className="min-w-0">
+                    <span className="block text-xs font-bold text-slate-800">
+                      {t.isOfficialLabel}
+                    </span>
+                    <span className="block text-[10px] text-slate-500">
+                      {t.isOfficialHint}
+                    </span>
+                  </div>
+                </label>
               </div>
             )}
 

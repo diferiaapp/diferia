@@ -35,6 +35,7 @@ export function EventsView({
 }: EventsViewProps) {
   const t = TRANSLATIONS[lang];
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('');
+  const [officialFilter, setOfficialFilter] = useState<'all' | 'official' | 'non_official'>('all');
   const [query, setQuery] = useState('');
 
   const title =
@@ -84,14 +85,17 @@ export function EventsView({
       const subOk =
         !selectedSubcategory ||
         ev.event_type.toLowerCase() === selectedSubcategory.toLowerCase();
+      const officialOk =
+        officialFilter === 'all' ||
+        (officialFilter === 'official' ? Boolean(ev.es_oficial) : !ev.es_oficial);
       const qOk =
         !q ||
         ev.name.toLowerCase().includes(q) ||
         ev.event_type.toLowerCase().includes(q) ||
         ev.summary.toLowerCase().includes(q);
-      return variantOk && subOk && qOk;
+      return variantOk && subOk && officialOk && qOk;
     });
-  }, [events, variant, selectedSubcategory, query]);
+  }, [events, variant, selectedSubcategory, officialFilter, query]);
 
   const disabled = fair.permite_autoregistro === false;
 
@@ -114,7 +118,7 @@ export function EventsView({
         </button>
       </div>
 
-      {/* Category Dropdown with Icons + Search */}
+      {/* Category Dropdown with Icons + Official Filter + Search */}
       <div className="space-y-2.5">
         {categoryOptions.length > 0 && (
           <IconCategoryDropdown
@@ -124,6 +128,37 @@ export function EventsView({
             allLabel={t.allSubcategories}
           />
         )}
+
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+          {(
+            [
+              { id: 'all', label: t.officialFilterAll },
+              { id: 'official', label: t.officialFilterOfficial },
+              { id: 'non_official', label: t.officialFilterNonOfficial },
+            ] as const
+          ).map((opt) => {
+            const active = officialFilter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setOfficialFilter(opt.id)}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  active
+                    ? 'shadow-xs'
+                    : 'border border-slate-200 bg-white text-slate-600'
+                }`}
+                style={
+                  active
+                    ? { backgroundColor: fair.theme_secondary, color: fair.theme_primary }
+                    : undefined
+                }
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
 
         <div className="relative">
           <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
