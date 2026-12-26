@@ -74,6 +74,17 @@ export function EventsView({
     ];
   }, [variant, deporteCategories, espectaculoCategories]);
 
+  const categoryIconMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const d of deporteCategories) {
+      if (d.icono_categoria) map.set(d.categoria_deportes.toLowerCase(), d.icono_categoria);
+    }
+    for (const e of espectaculoCategories) {
+      if (e.icono_espectaculos) map.set(e.categoria_espectaculos.toLowerCase(), e.icono_espectaculos);
+    }
+    return map;
+  }, [deporteCategories, espectaculoCategories]);
+
   const filtered = useMemo(() => {
     const q = query.toLowerCase();
     return events.filter((ev) => {
@@ -173,7 +184,9 @@ export function EventsView({
       </div>
 
       <div className="space-y-3">
-        {filtered.map((ev) => (
+        {filtered.map((ev) => {
+          const catIcon = categoryIconMap.get(ev.event_type.toLowerCase());
+          return (
           <button
             key={ev.id}
             type="button"
@@ -193,7 +206,7 @@ export function EventsView({
             </div>
 
             <div className="p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
                     className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase"
@@ -204,6 +217,11 @@ export function EventsView({
                   >
                     {ev.event_type}
                   </span>
+                  {ev.tipo_entrada && (
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-slate-700">
+                      {ev.tipo_entrada}
+                    </span>
+                  )}
                   {ev.es_oficial && (
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-800">
                       {t.officialBadge}
@@ -215,10 +233,16 @@ export function EventsView({
                     </span>
                   )}
                 </div>
-                <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
-                  <Calendar className="h-3.5 w-3.5" />
-                  {formatEventDateRange(ev.starts_at, ev.ends_at)}
-                </span>
+                {catIcon && (
+                  <img
+                    src={catIcon}
+                    alt={ev.event_type}
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                    className="h-8 w-8 shrink-0 rounded-xl border border-slate-100 bg-[#FAF8F5] object-contain p-0.5 shadow-2xs"
+                  />
+                )}
               </div>
 
               <h3 className="font-display mt-2 text-2xl font-black italic uppercase text-slate-900">
@@ -227,13 +251,20 @@ export function EventsView({
               <p className="mt-1 line-clamp-2 text-xs text-slate-600">
                 {pickI18n(ev.summary, ev.summary_i18n, lang)}
               </p>
-              <p className="mt-2 flex items-center gap-1 text-[11px] font-bold text-slate-500">
-                <MapPin className="h-3.5 w-3.5 text-[#B91F1C]" />
-                {ev.location_detail}
-              </p>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <p className="flex items-center gap-1 font-bold text-slate-500">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#B91F1C]" />
+                  <span>{ev.location_detail}</span>
+                </p>
+                <span className="flex items-center gap-1 font-semibold text-slate-400">
+                  <Calendar className="h-3.5 w-3.5 shrink-0" />
+                  {formatEventDateRange(ev.starts_at, ev.ends_at)}
+                </span>
+              </div>
             </div>
           </button>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

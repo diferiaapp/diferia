@@ -99,6 +99,7 @@ export interface Fair {
   turismo_link?: string | null;
   permite_autoregistro?: boolean;
   emergency_url?: string;
+  emergencias_medicas?: string | null;
 }
 
 export interface FairExpo {
@@ -236,6 +237,15 @@ export interface Stand {
   is_featured: boolean;
 }
 
+export const EVENT_ENTRY_TYPES = [
+  'Entrada Libre',
+  'Entrada Paga',
+  'Invitación',
+  'Solo Miembros',
+] as const;
+
+export type EventEntryType = (typeof EVENT_ENTRY_TYPES)[number];
+
 export interface FairEvent {
   id: string;
   fair_id: string;
@@ -244,6 +254,7 @@ export interface FairEvent {
   code: string;
   category: 'artistico' | 'deportivo' | 'cultural';
   event_type: string;
+  tipo_entrada?: EventEntryType | string | null;
   name: string;
   name_i18n: I18nMap;
   summary: string;
@@ -254,6 +265,7 @@ export interface FairEvent {
   municipio_id?: string | null;
   location_detail: string;
   maps_url?: string | null;
+  whatsapp?: string | null;
   instagram_cta?: string | null;
   tiktok_cta?: string | null;
   pagina_cta?: string | null;

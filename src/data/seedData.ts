@@ -32,6 +32,7 @@ export const FISS_FAIR: Fair = {
   turismo_link: 'https://travelfest58.com/',
   permite_autoregistro: true,
   emergency_url: 'https://wa.me/584140000000?text=Emergencia%20FISS%202027',
+  emergencias_medicas: 'https://wa.me/584140000000?text=Emergencia%20FISS%202027',
 };
 
 export const CHINITA_FAIR: Fair = {
@@ -64,6 +65,7 @@ export const CHINITA_FAIR: Fair = {
   di_guiski_url: 'https://di-guiski.vercel.app/',
   travelfest_url: 'https://travelfest58.com/',
   emergency_url: 'https://wa.me/584140000000?text=Emergencia%20Chinita',
+  emergencias_medicas: 'https://wa.me/584140000000?text=Emergencia%20Chinita',
 };
 
 export const FISS_2027_SEED: FairCatalog = {

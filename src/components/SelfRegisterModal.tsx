@@ -3,12 +3,14 @@ import { Calendar, CheckCircle2, FileText, Handshake, ImagePlus, Store, X } from
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
 import { getOrCreateVisitorUuid, uploadMediaImage } from '../lib/offlineDb';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import type {
-  FairAliado,
-  FairCatalog,
-  FairEvent,
-  Language,
-  Stand,
+import {
+  EVENT_ENTRY_TYPES,
+  type EventEntryType,
+  type FairAliado,
+  type FairCatalog,
+  type FairEvent,
+  type Language,
+  type Stand,
 } from '../types';
 import { IconCategoryDropdown, type IconCategoryOption } from './IconCategoryDropdown';
 
@@ -52,6 +54,7 @@ export function SelfRegisterModal({
   const [aliadoTipo, setAliadoTipo] = useState<'empresa' | 'servicio' | 'producto' | 'evento'>('empresa');
   const [eventCat, setEventCat] = useState<'artistico' | 'deportivo' | 'cultural'>(defaultEventCategory);
   const [eventType, setEventType] = useState('');
+  const [tipoEntrada, setTipoEntrada] = useState<EventEntryType>('Entrada Libre');
   const [esOficial, setEsOficial] = useState(false);
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
@@ -82,6 +85,7 @@ export function SelfRegisterModal({
     setCategoryId('');
     setStandNumber('');
     setEventType('');
+    setTipoEntrada('Entrada Libre');
     setEsOficial(false);
     setStartsAt('');
     setEndsAt('');
@@ -110,11 +114,13 @@ export function SelfRegisterModal({
       setSummary(editingEvent.summary);
       setEventCat(editingEvent.category);
       setEventType(editingEvent.event_type);
+      setTipoEntrada((editingEvent.tipo_entrada as EventEntryType) || 'Entrada Libre');
       setEsOficial(Boolean(editingEvent.es_oficial));
       setStartsAt(toDatetimeLocalValue(editingEvent.starts_at));
       setEndsAt(toDatetimeLocalValue(editingEvent.ends_at || undefined));
       setEstadoId(editingEvent.estado_id || catalog.fair.estado_id || catalog.estados[0]?.id || '');
       setMunicipioId(editingEvent.municipio_id || catalog.fair.municipio_id || '');
+      setWhatsapp(editingEvent.whatsapp || '');
       setInstagramCta(editingEvent.instagram_cta || '');
       setTiktokCta(editingEvent.tiktok_cta || '');
       setPaginaCta(editingEvent.pagina_cta || '');
@@ -353,6 +359,7 @@ export function SelfRegisterModal({
           ...editingEvent,
           category: eventCat,
           event_type: chosenType,
+          tipo_entrada: tipoEntrada,
           name: name.trim(),
           name_i18n: { ...editingEvent.name_i18n, es: name.trim() },
           summary: summary.trim(),
@@ -363,6 +370,7 @@ export function SelfRegisterModal({
           municipio_id: municipioId || null,
           location_detail: address.trim() || catalog.fair.location_municipality,
           maps_url: mapsUrl.trim() || null,
+          whatsapp: whatsapp.trim() || null,
           instagram_cta: instagramCta.trim() || null,
           tiktok_cta: tiktokCta.trim() || null,
           pagina_cta: paginaCta.trim() || null,
@@ -378,6 +386,7 @@ export function SelfRegisterModal({
             .update({
               category: updatedEvent.category,
               event_type: updatedEvent.event_type,
+              tipo_entrada: updatedEvent.tipo_entrada,
               name: updatedEvent.name,
               summary: updatedEvent.summary,
               starts_at: updatedEvent.starts_at,
@@ -386,6 +395,7 @@ export function SelfRegisterModal({
               municipio_id: updatedEvent.municipio_id,
               location_detail: updatedEvent.location_detail,
               maps_url: updatedEvent.maps_url,
+              whatsapp: updatedEvent.whatsapp,
               instagram_cta: updatedEvent.instagram_cta,
               tiktok_cta: updatedEvent.tiktok_cta,
               pagina_cta: updatedEvent.pagina_cta,
@@ -416,6 +426,7 @@ export function SelfRegisterModal({
           code,
           category: eventCat,
           event_type: chosenType,
+          tipo_entrada: tipoEntrada,
           name: name.trim(),
           name_i18n: { es: name.trim() },
           summary: summary.trim(),
@@ -426,6 +437,7 @@ export function SelfRegisterModal({
           municipio_id: municipioId || null,
           location_detail: address.trim() || catalog.fair.location_municipality,
           maps_url: mapsUrl.trim() || null,
+          whatsapp: whatsapp.trim() || null,
           instagram_cta: instagramCta.trim() || null,
           tiktok_cta: tiktokCta.trim() || null,
           pagina_cta: paginaCta.trim() || null,
@@ -446,6 +458,7 @@ export function SelfRegisterModal({
               code: newEvent.code,
               category: newEvent.category,
               event_type: newEvent.event_type,
+              tipo_entrada: newEvent.tipo_entrada,
               name: newEvent.name,
               summary: newEvent.summary,
               starts_at: newEvent.starts_at,
@@ -454,6 +467,7 @@ export function SelfRegisterModal({
               municipio_id: newEvent.municipio_id,
               location_detail: newEvent.location_detail,
               maps_url: newEvent.maps_url,
+              whatsapp: newEvent.whatsapp,
               instagram_cta: newEvent.instagram_cta,
               tiktok_cta: newEvent.tiktok_cta,
               pagina_cta: newEvent.pagina_cta,
@@ -632,6 +646,24 @@ export function SelfRegisterModal({
                   onChange={setEventType}
                 />
 
+                <div>
+                  <label className="mb-1 block px-1 text-[10px] font-bold uppercase text-slate-500">
+                    Tipo de Entrada *
+                  </label>
+                  <select
+                    required
+                    value={tipoEntrada}
+                    onChange={(e) => setTipoEntrada(e.target.value as EventEntryType)}
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800"
+                  >
+                    {EVENT_ENTRY_TYPES.map((entry) => (
+                      <option key={entry} value={entry}>
+                        {entry}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5">
                   <input
                     type="checkbox"
@@ -697,16 +729,14 @@ export function SelfRegisterModal({
               className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
             />
 
-            {mode !== 'evento' && (
-              <input
-                type="tel"
-                required
-                value={whatsapp}
-                onChange={(e) => setWhatsapp(e.target.value)}
-                placeholder="WhatsApp (58414...) *"
-                className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
-              />
-            )}
+            <input
+              type="tel"
+              required
+              value={whatsapp}
+              onChange={(e) => setWhatsapp(e.target.value)}
+              placeholder="WhatsApp (58414...) *"
+              className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
+            />
 
             {/* Identidad en Internet (4 líneas separadas) */}
             <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-white/80 p-3">

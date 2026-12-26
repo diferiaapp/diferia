@@ -367,9 +367,9 @@ export function HeaderAndDrawer({
                   <span>{t.tourismLink}</span>
                   <span>↗</span>
                 </a>
-                {fair.emergency_url && (
+                {(fair.emergencias_medicas || fair.emergency_url) && (
                   <a
-                    href={fair.emergency_url}
+                    href={fair.emergencias_medicas || fair.emergency_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-between rounded-2xl bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-700"

@@ -1,7 +1,7 @@
-import { Calendar, MapPin, Pencil, ShieldCheck, Trash2, X } from 'lucide-react';
+import { Calendar, MapPin, MessageCircle, Pencil, ShieldCheck, Trash2, X } from 'lucide-react';
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
 import { getOrCreateVisitorUuid } from '../lib/offlineDb';
-import { formatEventDateRange } from '../lib/socialLinks';
+import { formatEventDateRange, normalizeWhatsAppUrl } from '../lib/socialLinks';
 import {
   APP_LOGO_FALLBACK,
   type EstadoVe,
@@ -51,6 +51,10 @@ export function EventDetailModal({
   const municipioName = municipios.find((m) => m.id === event.municipio_id)?.name;
   const geoSuffix = [municipioName, estadoName].filter(Boolean).join(', ');
   const mapsUrl = buildEventMapsUrl(event, fair, estadoName, municipioName);
+  const whatsappUrl = normalizeWhatsAppUrl(
+    event.whatsapp,
+    `Hola, te contacto por el evento ${event.name} en ¡Di Feria! (${fair.code}).`
+  );
   const currentUuid = getOrCreateVisitorUuid();
   const isCreator = Boolean(event.creator_visitor_uuid && event.creator_visitor_uuid === currentUuid);
 
@@ -75,6 +79,11 @@ export function EventDetailModal({
                 >
                   {event.event_type}
                 </span>
+                {event.tipo_entrada && (
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-slate-700">
+                    {event.tipo_entrada}
+                  </span>
+                )}
                 {event.es_oficial && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-800">
                     <ShieldCheck className="h-3 w-3" />
@@ -134,6 +143,18 @@ export function EventDetailModal({
         </div>
 
         <div className="mt-4 space-y-2.5">
+          {whatsappUrl && (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-md transition hover:bg-emerald-700 active:scale-95"
+            >
+              <MessageCircle className="h-4 w-4" />
+              {t.whatsappContact}
+            </a>
+          )}
+
           <InternetIdentityLinks
             instagram={event.instagram_cta}
             tiktok={event.tiktok_cta}
