@@ -38,6 +38,7 @@ interface EventDetailModalProps {
   municipios?: MunicipioVe[];
   lang: Language;
   onClose: () => void;
+  onSelectCategory?: (eventType: string, category: FairEvent['category']) => void;
   onEdit?: (event: FairEvent) => void;
   onDelete?: (event: FairEvent) => void;
 }
@@ -63,6 +64,7 @@ export function EventDetailModal({
   municipios = [],
   lang,
   onClose,
+  onSelectCategory,
   onEdit,
   onDelete,
 }: EventDetailModalProps) {
@@ -156,14 +158,26 @@ export function EventDetailModal({
             className="h-full w-full object-cover"
           />
           {catIcon && (
-            <img
-              src={catIcon}
-              alt={event.event_type}
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
+            <button
+              type="button"
+              title={event.event_type}
+              onClick={() => {
+                if (onSelectCategory) {
+                  onSelectCategory(event.event_type, event.category);
+                  onClose();
+                }
               }}
-              className="absolute right-3 top-3 h-12 w-12 rounded-2xl border border-white/80 bg-white/90 object-contain p-1 shadow-md backdrop-blur-sm"
-            />
+              className="absolute right-3 top-3 rounded-2xl border border-white/80 bg-white/90 p-1 shadow-md backdrop-blur-sm transition hover:scale-105 active:scale-95"
+            >
+              <img
+                src={catIcon}
+                alt={event.event_type}
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+                className="h-12 w-12 object-contain"
+              />
+            </button>
           )}
         </div>
 
@@ -225,10 +239,9 @@ export function EventDetailModal({
                   href={mapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-xs font-black uppercase tracking-wider shadow-md transition active:scale-95"
-                  style={{ backgroundColor: fair.theme_secondary, color: fair.theme_primary }}
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3 py-3 text-xs font-black uppercase tracking-wider text-emerald-900 shadow-xs transition hover:bg-emerald-100 active:scale-95"
                 >
-                  <MapPin className="h-4 w-4 shrink-0" />
+                  <MapPin className="h-4 w-4 shrink-0 text-emerald-600" />
                   <span>{t.viewOnMap}</span>
                 </a>
               )}

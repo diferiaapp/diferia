@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Calendar, Lock, MapPin, PlusCircle, Search } from 'lucide-react';
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
 import { formatEventDateRange } from '../lib/socialLinks';
@@ -19,6 +19,7 @@ interface EventsViewProps {
   espectaculoCategories: EspectaculoCategoria[];
   fair: Fair;
   lang: Language;
+  requestedSubcategory?: { value: string; seq: number } | null;
   onSelectEvent: (ev: FairEvent) => void;
   onRegisterEvent: (defaultCat: 'artistico' | 'deportivo' | 'cultural') => void;
 }
@@ -30,6 +31,7 @@ export function EventsView({
   espectaculoCategories,
   fair,
   lang,
+  requestedSubcategory,
   onSelectEvent,
   onRegisterEvent,
 }: EventsViewProps) {
@@ -37,6 +39,12 @@ export function EventsView({
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('');
   const [officialFilter, setOfficialFilter] = useState<'all' | 'official' | 'non_official'>('all');
   const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    if (requestedSubcategory) {
+      setSelectedSubcategory(requestedSubcategory.value);
+    }
+  }, [requestedSubcategory]);
 
   const title =
     variant === 'deportes'
@@ -243,14 +251,27 @@ export function EventsView({
                   )}
                 </div>
                 {catIcon && (
-                  <img
-                    src={catIcon}
-                    alt={ev.event_type}
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
+                  <button
+                    type="button"
+                    title={ev.event_type}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedSubcategory((prev) =>
+                        prev.toLowerCase() === ev.event_type.toLowerCase() ? '' : ev.event_type
+                      );
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="h-16 w-16 shrink-0 rounded-2xl border border-slate-100 bg-[#FAF8F5] object-contain p-1 shadow-xs"
-                  />
+                    className="shrink-0 rounded-2xl border border-slate-100 bg-[#FAF8F5] p-1 shadow-xs transition hover:scale-105 hover:border-slate-300 active:scale-95"
+                  >
+                    <img
+                      src={catIcon}
+                      alt={ev.event_type}
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                      className="h-16 w-16 object-contain"
+                    />
+                  </button>
                 )}
               </div>
 

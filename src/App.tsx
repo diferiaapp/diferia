@@ -105,6 +105,10 @@ export function App() {
   const [newsTypeFilter, setNewsTypeFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVenueId, setSelectedVenueId] = useState<string>('all');
+  const [requestedEventSubcategory, setRequestedEventSubcategory] = useState<{
+    value: string;
+    seq: number;
+  } | null>(null);
 
   const [journey, setJourney] = useState<{
     leads: StandLead[];
@@ -990,6 +994,7 @@ export function App() {
             espectaculoCategories={catalog.espectaculoCategories}
             fair={fair}
             lang={lang}
+            requestedSubcategory={requestedEventSubcategory}
             onSelectEvent={(ev) => setSelectedEvent(ev)}
             onRegisterEvent={(defaultCat) =>
               setRegisterModal({
@@ -1215,6 +1220,14 @@ export function App() {
         municipios={catalog.municipios}
         lang={lang}
         onClose={() => setSelectedEvent(null)}
+        onSelectCategory={(eventType, category) => {
+          setActiveTab(category === 'deportivo' ? 'deportes' : 'espectaculos');
+          setRequestedEventSubcategory((prev) => ({
+            value: eventType,
+            seq: (prev?.seq ?? 0) + 1,
+          }));
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onEdit={(ev) => {
           setSelectedEvent(null);
           setRegisterModal({
