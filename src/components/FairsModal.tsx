@@ -47,8 +47,8 @@ export function FairsModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[2.5rem] bg-[#FAF8F5] p-6 shadow-2xl sm:rounded-[2.5rem]">
-        <div className="flex items-center justify-between border-b border-slate-200/70 pb-4">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[2.5rem] bg-slate-200 p-6 shadow-2xl sm:rounded-[2.5rem]">
+        <div className="flex items-center justify-between border-b border-slate-300/80 pb-4">
           <div className="flex items-center gap-2">
             <Globe className="h-6 w-6 text-[#B91F1C]" />
             <h2 className="font-display text-2xl font-black italic uppercase text-slate-900">
@@ -83,8 +83,8 @@ export function FairsModal({
                 }}
                 className={`relative w-full overflow-hidden rounded-[2rem] border p-5 text-left transition active:scale-[0.98] ${
                   isSelected
-                    ? 'border-slate-900 bg-white shadow-lg'
-                    : 'border-slate-200/80 bg-white/80 hover:bg-white'
+                    ? 'border-slate-900 bg-white shadow-xl'
+                    : 'border-slate-200 bg-white shadow-sm hover:shadow-md'
                 }`}
                 style={
                   isSelected

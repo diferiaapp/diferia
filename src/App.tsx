@@ -342,7 +342,16 @@ export function App() {
             </section>
 
             {/* 4 Big Selector Buttons (3:4 Poster Aspect + Custom Fair Backing + Glassmorphism) */}
-            <section className="grid grid-cols-2 gap-3">
+            <section className="space-y-3">
+              <div className="px-1">
+                <p className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400">
+                  {t.homeActionsPreTitle}
+                </p>
+                <h2 className="font-display text-2xl font-black italic uppercase leading-tight text-[#1a2b4b]">
+                  {t.homeActionsTitle}
+                </h2>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
               {[
                 {
                   label: t.catArtsBtn,
@@ -399,6 +408,7 @@ export function App() {
                   </button>
                 );
               })}
+              </div>
             </section>
 
             {/* 2. AGENDA OFICIAL del día (es_oficial === true) */}
@@ -1199,6 +1209,8 @@ export function App() {
       <EventDetailModal
         event={selectedEvent}
         fair={fair}
+        deporteCategories={catalog.deporteCategories}
+        espectaculoCategories={catalog.espectaculoCategories}
         estados={catalog.estados}
         municipios={catalog.municipios}
         lang={lang}

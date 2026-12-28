@@ -11,6 +11,7 @@ interface InternetIdentityLinksProps {
   tiktok?: string | null;
   web?: string | null;
   email?: string | null;
+  hideInstagram?: boolean;
 }
 
 export function InternetIdentityLinks({
@@ -18,8 +19,9 @@ export function InternetIdentityLinks({
   tiktok,
   web,
   email,
+  hideInstagram = false,
 }: InternetIdentityLinksProps) {
-  const igUrl = normalizeInstagramUrl(instagram);
+  const igUrl = hideInstagram ? null : normalizeInstagramUrl(instagram);
   const ttUrl = normalizeTikTokUrl(tiktok);
   const webUrl = normalizeWebUrl(web);
   const mailUrl = normalizeEmailUrl(email);

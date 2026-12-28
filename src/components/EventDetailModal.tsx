@@ -1,9 +1,26 @@
-import { Calendar, MapPin, MessageCircle, Pencil, ShieldCheck, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  Calendar,
+  ChevronDown,
+  Instagram,
+  MapPin,
+  MessageCircle,
+  Pencil,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { TRANSLATIONS, pickI18n } from '../i18n/translations';
 import { getOrCreateVisitorUuid } from '../lib/offlineDb';
-import { formatEventDateRange, normalizeWhatsAppUrl } from '../lib/socialLinks';
+import {
+  formatEventDateRange,
+  normalizeInstagramUrl,
+  normalizeWhatsAppUrl,
+} from '../lib/socialLinks';
 import {
   APP_LOGO_FALLBACK,
+  type DeporteCategoria,
+  type EspectaculoCategoria,
   type EstadoVe,
   type Fair,
   type FairEvent,
@@ -15,6 +32,8 @@ import { InternetIdentityLinks } from './InternetIdentityLinks';
 interface EventDetailModalProps {
   event: FairEvent | null;
   fair: Fair;
+  deporteCategories?: DeporteCategoria[];
+  espectaculoCategories?: EspectaculoCategoria[];
   estados?: EstadoVe[];
   municipios?: MunicipioVe[];
   lang: Language;
@@ -38,6 +57,8 @@ export function buildEventMapsUrl(
 export function EventDetailModal({
   event,
   fair,
+  deporteCategories = [],
+  espectaculoCategories = [],
   estados = [],
   municipios = [],
   lang,
@@ -45,16 +66,29 @@ export function EventDetailModal({
   onEdit,
   onDelete,
 }: EventDetailModalProps) {
+  const [contactOpen, setContactOpen] = useState(false);
+
+  useEffect(() => {
+    setContactOpen(false);
+  }, [event?.id]);
+
   if (!event) return null;
   const t = TRANSLATIONS[lang];
   const estadoName = estados.find((e) => e.id === event.estado_id)?.name;
   const municipioName = municipios.find((m) => m.id === event.municipio_id)?.name;
   const geoSuffix = [municipioName, estadoName].filter(Boolean).join(', ');
   const mapsUrl = buildEventMapsUrl(event, fair, estadoName, municipioName);
+  const instagramUrl = normalizeInstagramUrl(event.instagram_cta);
   const whatsappUrl = normalizeWhatsAppUrl(
     event.whatsapp,
     `Hola, te contacto por el evento ${event.name} en ¡Di Feria! (${fair.code}).`
   );
+  const eventTypeKey = event.event_type.toLowerCase();
+  const catIcon =
+    deporteCategories.find((d) => d.categoria_deportes.toLowerCase() === eventTypeKey)
+      ?.icono_categoria ||
+    espectaculoCategories.find((e) => e.categoria_espectaculos.toLowerCase() === eventTypeKey)
+      ?.icono_espectaculos;
   const currentUuid = getOrCreateVisitorUuid();
   const isCreator = Boolean(event.creator_visitor_uuid && event.creator_visitor_uuid === currentUuid);
 
@@ -111,8 +145,8 @@ export function EventDetailModal({
           </button>
         </div>
 
-        {/* Both Logo (above) and 16:9 Referential Image (here) */}
-        <div className="mt-4 aspect-video w-full overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-xs">
+        {/* Both Logo (above) and 16:9 Referential Image (here) + Activity Icon */}
+        <div className="relative mt-4 aspect-video w-full overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-xs">
           <img
             src={event.imagen_referencial || event.logo_url || APP_LOGO_FALLBACK}
             alt={event.name}
@@ -121,6 +155,16 @@ export function EventDetailModal({
             }}
             className="h-full w-full object-cover"
           />
+          {catIcon && (
+            <img
+              src={catIcon}
+              alt={event.event_type}
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+              className="absolute right-3 top-3 h-12 w-12 rounded-2xl border border-white/80 bg-white/90 object-contain p-1 shadow-md backdrop-blur-sm"
+            />
+          )}
         </div>
 
         <p className="mt-4 text-sm leading-relaxed text-slate-700">
@@ -143,36 +187,95 @@ export function EventDetailModal({
         </div>
 
         <div className="mt-4 space-y-2.5">
-          {whatsappUrl && (
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-md transition hover:bg-emerald-700 active:scale-95"
-            >
-              <MessageCircle className="h-4 w-4" />
-              {t.whatsappContact}
-            </a>
+          {/* 7.1) Primer botón: Enlace a Di Guiski */}
+          <a
+            href={event.di_guiski_url || fair.di_guiski_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-full items-center justify-center gap-2.5 rounded-2xl border px-4 py-3 text-xs font-black uppercase tracking-wide text-slate-900 shadow-sm backdrop-blur-md transition hover:scale-[1.01] active:scale-95"
+            style={{
+              background: `linear-gradient(135deg, rgba(255,255,255,0.78), ${fair.theme_secondary}38)`,
+              borderColor: `${fair.theme_secondary}95`,
+            }}
+          >
+            <img
+              src="/LOGOS/di-guiski-logo.png"
+              alt="Di Guiski"
+              className="h-7 w-7 shrink-0 rounded-lg bg-white/95 object-contain p-0.5 shadow-2xs"
+            />
+            <span>{t.activateEventMetaverse}</span>
+          </a>
+
+          {/* 7.2) Misma línea: Instagram y Ver en el Mapa */}
+          {(instagramUrl || mapsUrl) && (
+            <div className="grid grid-cols-2 gap-2">
+              {instagramUrl && (
+                <a
+                  href={instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-pink-200 bg-pink-50/80 px-3 py-3 text-xs font-black uppercase tracking-wider text-pink-900 shadow-xs transition hover:bg-pink-100 active:scale-95"
+                >
+                  <Instagram className="h-4 w-4 shrink-0 text-pink-600" />
+                  <span>Instagram</span>
+                </a>
+              )}
+              {mapsUrl && (
+                <a
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-xs font-black uppercase tracking-wider shadow-md transition active:scale-95"
+                  style={{ backgroundColor: fair.theme_secondary, color: fair.theme_primary }}
+                >
+                  <MapPin className="h-4 w-4 shrink-0" />
+                  <span>{t.viewOnMap}</span>
+                </a>
+              )}
+            </div>
           )}
 
-          <InternetIdentityLinks
-            instagram={event.instagram_cta}
-            tiktok={event.tiktok_cta}
-            web={event.pagina_cta}
-            email={event.correo_cta}
-          />
+          {/* 7.3) Sección demarcada y desplegable: Contactar al Evento */}
+          {(whatsappUrl || event.correo_cta || event.tiktok_cta || event.pagina_cta) && (
+            <div className="rounded-2xl border border-slate-200/90 bg-white/90 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setContactOpen((prev) => !prev)}
+                className="flex w-full items-center justify-between px-4 py-3 text-left"
+              >
+                <span className="text-xs font-black uppercase tracking-widest text-slate-700">
+                  {t.contactEventTitle}
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-slate-500 transition-transform duration-200 ${
+                    contactOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
 
-          {mapsUrl && (
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black uppercase tracking-wider shadow-md transition active:scale-95"
-              style={{ backgroundColor: fair.theme_secondary, color: fair.theme_primary }}
-            >
-              <MapPin className="h-4 w-4" />
-              {t.openInMaps}
-            </a>
+              {contactOpen && (
+                <div className="space-y-2.5 border-t border-slate-200/70 px-3.5 pb-3.5 pt-3">
+                  {whatsappUrl && (
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-md transition hover:bg-emerald-700 active:scale-95"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                      {t.whatsappContact}
+                    </a>
+                  )}
+
+                  <InternetIdentityLinks
+                    tiktok={event.tiktok_cta}
+                    web={event.pagina_cta}
+                    email={event.correo_cta}
+                    hideInstagram
+                  />
+                </div>
+              )}
+            </div>
           )}
 
           {isCreator && (onEdit || onDelete) && (

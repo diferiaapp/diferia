@@ -87,25 +87,27 @@ export function EventsView({
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase();
-    return events.filter((ev) => {
-      const variantOk =
-        variant === 'all' ||
-        (variant === 'deportes'
-          ? ev.category === 'deportivo'
-          : ev.category === 'artistico' || ev.category === 'cultural');
-      const subOk =
-        !selectedSubcategory ||
-        ev.event_type.toLowerCase() === selectedSubcategory.toLowerCase();
-      const officialOk =
-        officialFilter === 'all' ||
-        (officialFilter === 'official' ? Boolean(ev.es_oficial) : !ev.es_oficial);
-      const qOk =
-        !q ||
-        ev.name.toLowerCase().includes(q) ||
-        ev.event_type.toLowerCase().includes(q) ||
-        ev.summary.toLowerCase().includes(q);
-      return variantOk && subOk && officialOk && qOk;
-    });
+    return events
+      .filter((ev) => {
+        const variantOk =
+          variant === 'all' ||
+          (variant === 'deportes'
+            ? ev.category === 'deportivo'
+            : ev.category === 'artistico' || ev.category === 'cultural');
+        const subOk =
+          !selectedSubcategory ||
+          ev.event_type.toLowerCase() === selectedSubcategory.toLowerCase();
+        const officialOk =
+          officialFilter === 'all' ||
+          (officialFilter === 'official' ? Boolean(ev.es_oficial) : !ev.es_oficial);
+        const qOk =
+          !q ||
+          ev.name.toLowerCase().includes(q) ||
+          ev.event_type.toLowerCase().includes(q) ||
+          ev.summary.toLowerCase().includes(q);
+        return variantOk && subOk && officialOk && qOk;
+      })
+      .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
   }, [events, variant, selectedSubcategory, officialFilter, query]);
 
   const disabled = fair.permite_autoregistro === false;
@@ -187,11 +189,18 @@ export function EventsView({
         {filtered.map((ev) => {
           const catIcon = categoryIconMap.get(ev.event_type.toLowerCase());
           return (
-          <button
+          <div
             key={ev.id}
-            type="button"
+            role="button"
+            tabIndex={0}
             onClick={() => onSelectEvent(ev)}
-            className="w-full overflow-hidden rounded-[2rem] border border-slate-200/70 bg-white text-left shadow-sm transition hover:shadow-md active:scale-[0.99]"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onSelectEvent(ev);
+              }
+            }}
+            className="w-full cursor-pointer overflow-hidden rounded-[2rem] border border-slate-200/70 bg-white text-left shadow-sm transition hover:shadow-md active:scale-[0.99]"
           >
             {/* Referential Image 16:9 on Card (not logo) */}
             <div className="aspect-video w-full bg-[#FAF8F5]">
@@ -206,7 +215,7 @@ export function EventsView({
             </div>
 
             <div className="p-4">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
                     className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase"
@@ -240,7 +249,7 @@ export function EventsView({
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
                     }}
-                    className="h-8 w-8 shrink-0 rounded-xl border border-slate-100 bg-[#FAF8F5] object-contain p-0.5 shadow-2xs"
+                    className="h-16 w-16 shrink-0 rounded-2xl border border-slate-100 bg-[#FAF8F5] object-contain p-1 shadow-xs"
                   />
                 )}
               </div>
@@ -251,6 +260,26 @@ export function EventsView({
               <p className="mt-1 line-clamp-2 text-xs text-slate-600">
                 {pickI18n(ev.summary, ev.summary_i18n, lang)}
               </p>
+
+              <a
+                href={ev.di_guiski_url || fair.di_guiski_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="mt-3 flex w-full items-center justify-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-[11px] font-black uppercase tracking-wide text-slate-900 shadow-sm backdrop-blur-md transition hover:scale-[1.01] active:scale-95"
+                style={{
+                  background: `linear-gradient(135deg, rgba(255,255,255,0.78), ${fair.theme_secondary}38)`,
+                  borderColor: `${fair.theme_secondary}95`,
+                }}
+              >
+                <img
+                  src="/LOGOS/di-guiski-logo.png"
+                  alt="Di Guiski"
+                  className="h-7 w-7 shrink-0 rounded-lg bg-white/95 object-contain p-0.5 shadow-2xs"
+                />
+                <span>{t.activateEventMetaverse}</span>
+              </a>
+
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <p className="flex items-center gap-1 font-bold text-slate-500">
                   <MapPin className="h-3.5 w-3.5 shrink-0 text-[#B91F1C]" />
@@ -262,7 +291,7 @@ export function EventsView({
                 </span>
               </div>
             </div>
-          </button>
+          </div>
           );
         })}
       </div>
