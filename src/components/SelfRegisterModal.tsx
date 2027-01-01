@@ -381,14 +381,16 @@ export function SelfRegisterModal({
         };
 
         if (isSupabaseConfigured && supabase && navigator.onLine && !editingEvent.id.startsWith('local_')) {
-          const { error } = await supabase
+          const { data, error } = await supabase
             .from('events')
             .update({
               category: updatedEvent.category,
               event_type: updatedEvent.event_type,
               tipo_entrada: updatedEvent.tipo_entrada,
               name: updatedEvent.name,
+              name_i18n: updatedEvent.name_i18n,
               summary: updatedEvent.summary,
+              summary_i18n: updatedEvent.summary_i18n,
               starts_at: updatedEvent.starts_at,
               ends_at: updatedEvent.ends_at,
               estado_id: updatedEvent.estado_id,
@@ -405,9 +407,15 @@ export function SelfRegisterModal({
               es_oficial: updatedEvent.es_oficial,
             })
             .eq('id', editingEvent.id)
-            .eq('creator_visitor_uuid', creatorUuid);
+            .eq('creator_visitor_uuid', creatorUuid)
+            .select('id');
 
           if (error) throw error;
+          if (!data || data.length === 0) {
+            throw new Error(
+              'No se pudo actualizar el evento en la base de datos (permisos insuficientes o el registro no coincide con tu sesión).'
+            );
+          }
         }
 
         onRegistered({
@@ -955,7 +963,7 @@ export function SelfRegisterModal({
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || uploadingLogo || uploadingRef}
               className="w-full rounded-2xl py-3 text-xs font-black uppercase tracking-wider shadow-md active:scale-95 disabled:opacity-60"
               style={{
                 backgroundColor: catalog.fair.theme_secondary,
